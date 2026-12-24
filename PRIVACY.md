@@ -1,7 +1,7 @@
 # Privacy Policy for Refind
 
 **Effective Date:** November 9, 2026  
-**Last Updated:** November 9, 2026  
+**Last Updated:** December 24, 2026  
 
 Refind ("the Application", "we", "our") is an open-source, on-device screenshot search engine and text extraction tool for Android (`com.tanay22.refind`), created by Tanay Gupte.
 
@@ -38,9 +38,17 @@ Refind requests only the minimal Android permissions necessary to function:
 
 ---
 
-## 4. Third-Party Libraries
+## 4. Third-Party Libraries & Release Hardening
 
-Refind uses Google ML Kit's on-device text recognition engine with bundled offline models. Because models are bundled directly within the application binary, no network connection to Google Play Services is required for OCR.
+Refind uses Google ML Kit's on-device text recognition engine with the bundled offline Latin model. Because the model is bundled inside the binary, no network connection to Google Play Services is required for OCR.
+
+To guarantee zero network egress in release builds, Refind includes a custom Expo config plugin (`plugins/withHardenedPrivacy.js`) that:
+
+- **Removes network & unused permissions** from release APKs (`INTERNET`, `ACCESS_NETWORK_STATE`, `SYSTEM_ALERT_WINDOW`, `USE_BIOMETRIC`, `USE_FINGERPRINT`) via `tools:node="remove"`.
+- **Removes Google DataTransport upload components** (`TransportBackendDiscovery`, `JobInfoSchedulerService`, `AlarmManagerSchedulerBroadcastReceiver`) so ML Kit cannot schedule or send operational telemetry batches.
+- **Disables the Google-encrypted Dependency Info signing block** (`dependenciesInfo { includeInApk = false; includeInBundle = false }`).
+
+*Note for transparency:* Google ML Kit does not expose an official API to disable its internal event logger, so a small local-only SQLite file (`com.google.android.datatransport.events`) may still be created inside the app sandbox. With `INTERNET` and all DataTransport scheduler/backend components stripped from the release manifest, no data can leave your device.
 
 ---
 
