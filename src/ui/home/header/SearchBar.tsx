@@ -22,7 +22,7 @@ export const SearchBar = React.memo(({ onQueryChange }: SearchBarProps) => {
         <SearchField.Group className="w-full">
           <SearchField.SearchIcon />
           <SearchField.Input
-            placeholder="Search screenshots..."
+            placeholder="Start typing here"
             variant="secondary"
             className="rounded-full h-12 text-base"
             style={styles.input}

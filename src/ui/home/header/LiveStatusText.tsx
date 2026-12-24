@@ -58,7 +58,7 @@ export function LiveStatusText({ onPress }: LiveStatusTextProps) {
       <Pressable onPress={onPress} disabled={!onPress} style={styles.rowInline}>
         <Text style={[styles.monoText, { color: '#F59E0B' }]}>Paused</Text>
         <Text style={[styles.monoText, { color: colors.onSurfaceVariant }]}>
-          {` · ${completed.toLocaleString()} searchable`}
+          {` · ${completed.toLocaleString()} screenshots searchable`}
         </Text>
       </Pressable>
     );
@@ -68,7 +68,7 @@ export function LiveStatusText({ onPress }: LiveStatusTextProps) {
     return (
       <View style={styles.rowInline}>
         <Text style={[styles.monoText, { color: colors.primary }]}>
-          {`${completed.toLocaleString()} searchable`}
+          {`${completed.toLocaleString()} screenshots searchable`}
         </Text>
         <Text style={[styles.monoText, { color: colors.onSurfaceVariant }]}>
           {' · try a word'}
@@ -81,7 +81,7 @@ export function LiveStatusText({ onPress }: LiveStatusTextProps) {
     return (
       <Pressable onPress={onPress} disabled={!onPress} style={styles.rowInline}>
         <Text style={[styles.monoText, { color: colors.onSurfaceVariant }]}>
-          {`${completed.toLocaleString()} searchable · `}
+          {`${completed.toLocaleString()} screenshots searchable · `}
         </Text>
         <Text style={[styles.monoText, { color: '#EF4444' }]}>
           {`${failed.toLocaleString()} need retry`}
@@ -93,7 +93,7 @@ export function LiveStatusText({ onPress }: LiveStatusTextProps) {
   return (
     <View style={styles.rowInline}>
       <Text style={[styles.monoText, { color: colors.onSurfaceVariant }]}>
-        {`${completed.toLocaleString()} searchable`}
+        {`${completed.toLocaleString()} screenshots searchable`}
       </Text>
     </View>
   );
