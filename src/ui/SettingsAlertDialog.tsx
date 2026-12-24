@@ -1,5 +1,6 @@
 import React from 'react';
 import { Modal, View, Text, Pressable, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeColors } from '@/theme';
 
 interface SettingsAlertDialogProps {
@@ -10,22 +11,33 @@ interface SettingsAlertDialogProps {
 
 export function SettingsAlertDialog({ visible, onDismiss, onConfirm }: SettingsAlertDialogProps) {
   const colors = useThemeColors();
+  const insets = useSafeAreaInsets();
 
   if (!visible) return null;
 
   return (
     <Modal
       transparent
+      statusBarTranslucent
+      navigationBarTranslucent
       visible={visible}
       animationType="fade"
       onRequestClose={onDismiss}
     >
-      <View style={styles.backdrop}>
+      <View
+        style={[
+          styles.backdrop,
+          {
+            paddingTop: Math.max(insets.top, 24),
+            paddingBottom: Math.max(insets.bottom, 32),
+          },
+        ]}
+      >
         <Pressable style={StyleSheet.absoluteFill} onPress={onDismiss} />
 
-        <View 
+        <View
           style={[
-            styles.card, 
+            styles.card,
             { backgroundColor: colors.surfaceContainerHigh }
           ]}
         >
@@ -34,7 +46,7 @@ export function SettingsAlertDialog({ visible, onDismiss, onConfirm }: SettingsA
           </Text>
 
           <Text style={[styles.message, { color: colors.onSurfaceVariant }]}>
-            Refind needs &apos;Allow All&apos; photo access to search your screenshots. Please enable this in your device settings.
+            Android hides new screenshots when &quot;Select photos&quot; is chosen. Allow full photo access in Settings so Refind can keep them searchable.
           </Text>
 
           <View style={styles.actions}>

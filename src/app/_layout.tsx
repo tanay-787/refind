@@ -62,13 +62,19 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <HeroUINativeProvider>
-        <SafeAreaProvider>
+      <SafeAreaProvider>
+        <HeroUINativeProvider
+          config={{
+            toast: {
+              defaultProps: { placement: 'top' },
+              insets: { left: 16, right: 16 },
+            },
+          }}
+        >
           <ThemedHost style={{ flex: 1 }}>
             <PermissionProvider>
               <SystemBars 
                 style={isDark ? 'light' : 'dark'} 
-                hidden={{ statusBar: false, navigationBar: true }} 
               />
               <Stack screenOptions={{ headerShown: false }}>
                 <Stack.Screen name="index" />
@@ -84,8 +90,8 @@ export default function RootLayout() {
               </Stack>
             </PermissionProvider>
           </ThemedHost>
-        </SafeAreaProvider>
-      </HeroUINativeProvider>
+        </HeroUINativeProvider>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }

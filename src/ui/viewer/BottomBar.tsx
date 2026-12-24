@@ -22,7 +22,7 @@ export function ViewerBottomBar({ onOcrPress, onSharePress, isSharing = false, s
       style={[
         styles.bottomBar, 
         { 
-          paddingBottom: Math.max(insets.bottom, 16),
+          paddingBottom: Math.max(insets.bottom, 28),
         }, 
         style
       ]}

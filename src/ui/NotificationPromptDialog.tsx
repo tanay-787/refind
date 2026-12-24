@@ -1,5 +1,6 @@
 import React from 'react';
 import { Modal, View, Text, Pressable, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeColors } from '@/theme';
 import * as SecureStore from 'expo-secure-store';
 import { usePermissionContext } from '@/hooks';
@@ -11,6 +12,7 @@ interface NotificationPromptDialogProps {
 
 export function NotificationPromptDialog({ visible, onDismiss }: NotificationPromptDialogProps) {
   const colors = useThemeColors();
+  const insets = useSafeAreaInsets();
   const { checkAndRequestNotificationPermission } = usePermissionContext();
 
   if (!visible) return null;
@@ -29,11 +31,21 @@ export function NotificationPromptDialog({ visible, onDismiss }: NotificationPro
   return (
     <Modal
       transparent
+      statusBarTranslucent
+      navigationBarTranslucent
       visible={visible}
       animationType="fade"
       onRequestClose={handleDecline}
     >
-      <View style={styles.backdrop}>
+      <View
+        style={[
+          styles.backdrop,
+          {
+            paddingTop: Math.max(insets.top, 24),
+            paddingBottom: Math.max(insets.bottom, 32),
+          },
+        ]}
+      >
         <Pressable style={StyleSheet.absoluteFill} onPress={handleDecline} />
         
         <View 
