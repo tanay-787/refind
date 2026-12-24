@@ -507,33 +507,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_500Medium',
     fontSize: 12.5,
   },
-  notifRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 10,
-    overflow: 'hidden',
-  },
-  notifLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  notifRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  notifLabel: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 13,
-  },
-  notifStatus: {
-    fontFamily: 'JetBrainsMono_500Medium',
-    fontSize: 11.5,
-  },
   supportHeaderGroup: {
     gap: 4,
     paddingHorizontal: 2,
