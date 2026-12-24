@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { getDrizzleDb } from '../storage/database';
-import { canonicalize } from '../stages/03-ocr_postprocess.stage';
+import { buildFtsQuery, buildTrigramQuery, calculateQueryScore } from './core';
+import { IS_BETA_BUILD, recordSearchMetric } from '@/core/metrics/localMetrics';
 
 export interface SearchResult {
   jobId: string;
@@ -15,37 +16,6 @@ export interface SearchResult {
   isLandscape: boolean;
 }
 
-/**
- * Query-Conditioned Scorer
- * Calculates how well a result "explains" the query tokens relative to the query context.
- * Importance is dynamic: a word is important ONLY if it matches the query.
- */
-function calculateQueryScore(queryTokens: string[], docText: string, docKeywords: string[]): number {
-  if (queryTokens.length === 0) return 0;
-  
-  let matches = 0;
-  const canonDoc = canonicalize(docText);
-  // Keywords already contains expanded and canonicalized tokens from Stage 5
-  const canonKeywords = docKeywords.map(k => canonicalize(k));
-
-  for (const token of queryTokens) {
-    const canonToken = canonicalize(token);
-    
-    // Priority 1: Exact or Expanded Keyword Match (High Signal Identity)
-    // This catches "Infy" in "ARGxInfyy" because Stage 5 expanded it.
-    if (canonKeywords.includes(canonToken)) {
-      matches += 1.0;
-    } 
-    // Priority 2: Substring Match in Raw Text (Lower Signal)
-    else if (canonDoc.includes(canonToken)) {
-      matches += 0.5;
-    }
-  }
-
-  // Score is the ratio of query tokens "explained" by the document
-  return matches / queryTokens.length;
-}
-
 export async function hybridSearch(
   query: string,
   limit: number = 10,
@@ -57,35 +27,37 @@ export async function hybridSearch(
   if (!sanitizedQuery) return [];
 
   const queryTokens = sanitizedQuery.split(/\s+/).filter(Boolean);
-  const canonQuery = canonicalize(sanitizedQuery);
+
+  const totalStart = IS_BETA_BUILD ? Date.now() : 0;
+  let ftsMs = 0;
+  let trigramMs = 0;
+  let rerankMs = 0;
+  let ftsCandidates = 0;
+  let triCandidates = 0;
+  let errorCount = 0;
 
   // 1. Keyword/Text Search (FTS5) - BROAD RETRIEVAL + DYNAMIC RERANKING
   if (queryTokens.length > 0) {
-    // Sanitize for FTS5 syntax: strip special chars that FTS5 treats as syntax
-    // (double-quote, parens, caret, asterisk). Everything else — hyphens,
-    // numbers, Unicode, punctuation like dots — is left intact so broad recall
-    // is not narrowed. Pure boolean operator tokens (AND / OR / NOT) are also
-    // dropped because they would alter query grammar rather than add signal.
-    const FTS5_SPECIAL = /["()^*]/g;
-    const FTS5_OPERATORS = /^(AND|OR|NOT)$/i;
-    const safeTokens = queryTokens
-      .map(t => t.replace(FTS5_SPECIAL, ''))
-      .filter(t => t.length > 0 && !FTS5_OPERATORS.test(t));
-
-    // Broad retrieval: every safe token becomes a prefix wildcard (token*)
-    // joined with OR — a single token match is enough to become a candidate.
-    // Post-retrieval reranking (calculateQueryScore) handles precision.
-    const ftsQuery = safeTokens.map(t => `${t}*`).join(' OR ');
-    const trigramQuery = canonQuery.replace(/[^\w]/g, ' ').trim();
+    const ftsQuery = buildFtsQuery(sanitizedQuery);
+    const trigramQuery = buildTrigramQuery(sanitizedQuery);
 
     try {
       console.log(`[hybridSearch] Broad retrieval — FTS: "${ftsQuery}" | Trigram: "${trigramQuery}"`);
 
       const processRows = (rows: any[]) => {
-        rows.forEach((row: any) => {
+        const rStart = IS_BETA_BUILD ? Date.now() : 0;
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i];
+          // Skip duplicates before splitting keywords or running reranking math.
+          if (candidates.has(row.job_id)) continue;
           const docKeywords = row.keywords ? row.keywords.split(' ') : [];
-          const relevanceScore = calculateQueryScore(queryTokens, row.cleaned_ocr_text || '', docKeywords);
-          if (relevanceScore > 0 && !candidates.has(row.job_id)) {
+          const relevanceScore = calculateQueryScore(
+            queryTokens,
+            row.cleaned_ocr_text || '',
+            docKeywords,
+            row.canonical_ocr_text ?? undefined,
+          );
+          if (relevanceScore > 0) {
             const w = row.width || 1;
             const h = row.height || 1;
             const aspect = w / h;
@@ -102,15 +74,18 @@ export async function hybridSearch(
               isLandscape: aspect > 1,
             });
           }
-        });
+        }
+        if (IS_BETA_BUILD) rerankMs += Date.now() - rStart;
       };
 
       // FTS5 leg — only runs when there are safe tokens to match against
-      if (safeTokens.length > 0) {
+      if (ftsQuery.length > 0) {
+        const fStart = IS_BETA_BUILD ? Date.now() : 0;
         const ftsMatches = await db.all(sql`
           SELECT
             idx.job_id,
             o.text  as cleaned_ocr_text,
+            o.canonical_text as canonical_ocr_text,
             idx.keywords,
             j.image_uri as uri,
             m.width,
@@ -120,17 +95,24 @@ export async function hybridSearch(
           LEFT JOIN metadata_stage_results m ON m.job_id = idx.job_id
           LEFT JOIN ocr_postprocess_stage_results o ON o.job_id = idx.job_id
           WHERE screenshot_search_index MATCH ${ftsQuery}
+          ORDER BY bm25(screenshot_search_index)
           LIMIT 100
         `);
+        if (IS_BETA_BUILD) {
+          ftsMs = Date.now() - fStart;
+          ftsCandidates = ftsMatches.length;
+        }
         processRows(ftsMatches);
       }
 
       // Trigram leg — always runs as long as trigramQuery has content
       if (trigramQuery.length > 0) {
+        const tStart = IS_BETA_BUILD ? Date.now() : 0;
         const triMatches = await db.all(sql`
           SELECT
             tri.job_id,
             o.text  as cleaned_ocr_text,
+            o.canonical_text as canonical_ocr_text,
             tri.keywords,
             j.image_uri as uri,
             m.width,
@@ -140,13 +122,19 @@ export async function hybridSearch(
           LEFT JOIN metadata_stage_results m ON m.job_id = tri.job_id
           LEFT JOIN ocr_postprocess_stage_results o ON o.job_id = tri.job_id
           WHERE screenshot_search_trigram MATCH ${trigramQuery}
+          ORDER BY bm25(screenshot_search_trigram)
           LIMIT 100
         `);
+        if (IS_BETA_BUILD) {
+          trigramMs = Date.now() - tStart;
+          triCandidates = triMatches.length;
+        }
         processRows(triMatches);
       }
 
       console.log(`[hybridSearch] ${candidates.size} candidates after broad retrieval. Reranking...`);
     } catch (err) {
+      if (IS_BETA_BUILD) errorCount += 1;
       console.warn('[hybridSearch] FTS broad retrieval/reranking failed:', err);
     }
   }
@@ -154,6 +142,20 @@ export async function hybridSearch(
   const finalResults = Array.from(candidates.values())
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);
+
+  if (IS_BETA_BUILD) {
+    void recordSearchMetric({
+      wordCount: queryTokens.length,
+      ftsMs,
+      trigramMs,
+      rerankMs,
+      totalMs: Date.now() - totalStart,
+      ftsCandidates,
+      triCandidates,
+      resultCount: finalResults.length,
+      errorCount,
+    });
+  }
     
   if (finalResults.length === 0) {
     const countResult = await db.all(sql`SELECT count(*) as count FROM screenshot_search_index`) as { count: number }[];
