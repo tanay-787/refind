@@ -12,13 +12,13 @@ interface GrantPermissionScreenProps {
 export const GrantPermissionScreen = React.memo(({ onGrantPermission }: GrantPermissionScreenProps) => {
   const insets = useSafeAreaInsets();
   const colors = useThemeColors();
-  
+
   return (
     <View style={[styles.root, { backgroundColor: colors.surface }]}>
-      <View 
+      <View
         style={[
-          styles.container, 
-          { 
+          styles.container,
+          {
             paddingTop: insets.top,
             paddingBottom: Math.max(insets.bottom, 24),
           }
@@ -34,21 +34,21 @@ export const GrantPermissionScreen = React.memo(({ onGrantPermission }: GrantPer
           </View>
 
           <View style={styles.textContainer}>
-            <Text 
+            <Text
               style={[
-                styles.title, 
+                styles.title,
                 { color: colors.onSurface }
               ]}
             >
               Your screenshots, searchable in seconds
             </Text>
-            <Text 
+            <Text
               style={[
-                styles.body, 
+                styles.body,
                 { color: colors.onSurfaceVariant }
               ]}
             >
-              To automatically find and index your screenshots, Refind needs access to your entire photo library.
+              Android doesn&apos;t offer a Screenshots-only permission, so Refind asks for full library access and finds all the screenshots.
             </Text>
           </View>
         </View>
@@ -64,14 +64,14 @@ export const GrantPermissionScreen = React.memo(({ onGrantPermission }: GrantPer
             onPress={onGrantPermission}
             className="w-full rounded-full py-4"
           >
-            <Button.Label style={styles.buttonText}>
-              Enable Search
+            <Button.Label style={[styles.buttonText, { color: colors.onSurface}]}>
+              Grant Access
             </Button.Label>
           </Button>
 
-          <Text 
+          <Text
             style={[
-              styles.disclaimer, 
+              styles.disclaimer,
               { color: colors.onSurfaceVariant }
             ]}
           >
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   },
   body: {
     fontFamily: 'Inter_400Regular',
-    fontSize: 16,
+    fontSize: 14,
     lineHeight: 24,
     textAlign: 'center',
   },

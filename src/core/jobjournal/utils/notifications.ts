@@ -64,21 +64,14 @@ export async function setupNotificationChannel() {
 }
 
 /**
- * Ensures notification permission is granted on Android 13+ (API 33+).
- * Prompts the user if permission is not yet determined.
+ * Checks whether notification permission is already granted on Android 13+ (API 33+).
+ * Strictly read-only: OS prompts must only be triggered by explicit user actions
+ * (NotificationPromptDialog or the AboutCommunitySheet nudge).
  */
 export async function ensureNotificationPermission(): Promise<boolean> {
   try {
     const settings = await notifee.getNotificationSettings();
-    if (settings.authorizationStatus === AuthorizationStatus.AUTHORIZED) {
-      return true;
-    }
-    if (settings.authorizationStatus === AuthorizationStatus.NOT_DETERMINED) {
-      const requested = await notifee.requestPermission();
-      return requested.authorizationStatus === AuthorizationStatus.AUTHORIZED;
-    }
-    console.warn('[notifications] Notification permission not granted (status:', settings.authorizationStatus, ')');
-    return false;
+    return settings.authorizationStatus === AuthorizationStatus.AUTHORIZED;
   } catch (err) {
     console.error('[notifications] Error checking notification permission:', err);
     return false;

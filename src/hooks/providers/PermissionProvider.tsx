@@ -116,15 +116,10 @@ export function PermissionProvider({ children }: { children: React.ReactNode }) 
     mediaGranted = checkIsFullyGranted(result);
     setHasMediaPermission(mediaGranted);
 
-    let notifGranted = hasNotificationPermission || false;
-
-    // If media was granted via standard prompt, ask sequentially
-    if (mediaGranted) {
-      notifGranted = await requestNotificationPermission();
-    }
-
-    return { media: mediaGranted ? 'granted' : 'denied', notifications: notifGranted };
-  }, [hasNotificationPermission, permissionResponse, requestNotificationPermission, requestPermissionHook]);
+    // Notification permission is requested separately in context on HomeScreen
+    // via NotificationPromptDialog once indexing begins.
+    return { media: mediaGranted ? 'granted' : 'denied', notifications: hasNotificationPermission || false };
+  }, [hasNotificationPermission, permissionResponse, requestPermissionHook]);
 
   const value = useMemo(() => ({
     hasMediaPermission,

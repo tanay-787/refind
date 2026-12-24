@@ -5,7 +5,6 @@ import {
   Text,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { usePermissionContext } from '@/hooks';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as SecureStore from 'expo-secure-store';
 import * as SplashScreen from 'expo-splash-screen';
@@ -18,7 +17,6 @@ import { Wordmark } from '@/ui/brand';
 export default function OnboardingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { requestPermissions } = usePermissionContext();
   const colors = useThemeColors({ colorScheme: 'dark' });
   
   const [loading, setLoading] = useState(false);
@@ -33,8 +31,6 @@ export default function OnboardingScreen() {
     setLoading(true);
     let navigatingAway = false;
     try {
-      await requestPermissions();
-      
       await SecureStore.setItemAsync('has_seen_onboarding', 'true');
       navigatingAway = true;
       router.replace('/home');
@@ -116,7 +112,7 @@ export default function OnboardingScreen() {
               { color: colors.outline }
             ]}
           >
-            You&apos;ll be asked to allow photo access next
+            100% on-device · Zero internet permission
           </Text>
         </View>
       </View>
