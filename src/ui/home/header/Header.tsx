@@ -27,7 +27,7 @@ export const Header = React.memo(({ insets, onOpenAbout }: HeaderProps) => {
     >
       <View style={styles.leftColumn}>
         <Wordmark height={26} color={colors.onSurface} style={styles.wordmark} />
-        <LiveStatusText />
+        <LiveStatusText onPress={onOpenAbout} />
       </View>
 
       {onOpenAbout && (

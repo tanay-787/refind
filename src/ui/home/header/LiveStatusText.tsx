@@ -1,125 +1,99 @@
-import React, { useMemo } from 'react';
-import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
+import React from 'react';
+import { View, Text, ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 import { useThemeColors } from '@/theme';
 import { useJobJournalStore } from '@/hooks';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import { count } from 'drizzle-orm';
-import { jobJournalJobs } from '@/core/jobjournal/storage/drizzle-schema';
 
-function LoadingState() {
-  const colors = useThemeColors();
-  return (
-    <View style={styles.row}>
-      <Text style={[styles.monoText, { color: colors.onSurfaceVariant }]}>
-        Initializing...
-      </Text>
-      <ActivityIndicator size={14} color={colors.primary} />
-    </View>
-  );
+export interface LiveStatusTextProps {
+  onPress?: () => void;
 }
 
-function DiscoveryStatus() {
+export function LiveStatusText({ onPress }: LiveStatusTextProps) {
   const colors = useThemeColors();
-  return (
-    <View style={styles.row}>
-      <Text style={[styles.monoText, { color: colors.onSurfaceVariant }]}>
-        Finding screenshots...
-      </Text>
-      <ActivityIndicator size={14} color={colors.primary} />
-    </View>
-  );
-}
+  const phase = useJobJournalStore((state) => state.phase);
+  const hasCompletedInitialIntake = useJobJournalStore((state) => state.hasCompletedInitialIntake);
+  const isProcessing = useJobJournalStore((state) => state.isProcessing);
+  const isPaused = useJobJournalStore((state) => state.isPaused);
+  const counts = useJobJournalStore((state) => state.counts);
 
-export function LiveStatusText() {
-  const db = useJobJournalStore(state => state.db);
-  const phase = useJobJournalStore(state => state.phase);
-  const hasCompletedInitialIntake = useJobJournalStore(state => state.hasCompletedInitialIntake);
-
-  // During discovery and bulk ingestion on fresh install, render DiscoveryStatus with zero LiveQueries attached
   if (!hasCompletedInitialIntake && (phase === 'source' || phase === 'intake')) {
-    return <DiscoveryStatus />;
-  }
-  
-  if (!db) {
-    return <LoadingState />;
-  }
-
-  return <LiveStatusTracker db={db} />;
-}
-
-function LiveStatusTracker({ db }: { db: any }) {
-  const colors = useThemeColors();
-  const storeIsProcessing = useJobJournalStore(state => state.isProcessing);
-  
-  const query = useMemo(() => {
-    return db
-      .select({
-        status: jobJournalJobs.status,
-        count: count(jobJournalJobs.id),
-      })
-      .from(jobJournalJobs)
-      .groupBy(jobJournalJobs.status);
-  }, [db]);
-
-  const { data } = useLiveQuery(query);
-  
-  if (!data) return <LoadingState />;
-
-  let pending = 0;
-  let running = 0;
-  let completed = 0;
-  let failed = 0;
-  let totalJobs = 0;
-
-  for (const row of data) {
-    if (row.status === 'pending') pending = row.count;
-    else if (row.status === 'running') running = row.count;
-    else if (row.status === 'completed') completed = row.count;
-    else if (row.status === 'failed') failed = row.count;
-    totalJobs += row.count;
-  }
-
-  const isProcessing = storeIsProcessing || pending > 0 || running > 0;
-  const processedCount = completed + failed;
-  
-  if (isProcessing && processedCount === 0) {
     return (
       <View style={styles.row}>
         <Text style={[styles.monoText, { color: colors.onSurfaceVariant }]}>
-          Reading your screenshots...
+          Finding screenshots...
         </Text>
-        <ActivityIndicator size={14} color={colors.primary} />
+        <ActivityIndicator size={13} color={colors.primary} />
       </View>
     );
   }
 
-  if (totalJobs === 0) {
-    // True empty state, don't show a loader
+  const { completed, pending, failed, total } = counts;
+
+  if (total === 0) {
+    if (isProcessing) {
+      return (
+        <View style={styles.row}>
+          <Text style={[styles.monoText, { color: colors.onSurfaceVariant }]}>
+            Preparing your screenshots...
+          </Text>
+          <ActivityIndicator size={13} color={colors.primary} />
+        </View>
+      );
+    }
     return null;
   }
 
-  if (!isProcessing) {
-    return <DefaultText count={totalJobs} />;
+  if (completed === 0 && (isProcessing || pending > 0)) {
+    return (
+      <View style={styles.row}>
+        <Text style={[styles.monoText, { color: colors.onSurfaceVariant }]}>
+          {isPaused ? 'Paused' : 'Preparing your screenshots...'}
+        </Text>
+        {!isPaused && <ActivityIndicator size={13} color={colors.primary} />}
+      </View>
+    );
+  }
+
+  if (isPaused && pending > 0) {
+    return (
+      <Pressable onPress={onPress} disabled={!onPress} style={styles.rowInline}>
+        <Text style={[styles.monoText, { color: '#F59E0B' }]}>Paused</Text>
+        <Text style={[styles.monoText, { color: colors.onSurfaceVariant }]}>
+          {` · ${completed.toLocaleString()} searchable`}
+        </Text>
+      </Pressable>
+    );
+  }
+
+  if (pending > 0 || isProcessing) {
+    return (
+      <View style={styles.rowInline}>
+        <Text style={[styles.monoText, { color: colors.primary }]}>
+          {`${completed.toLocaleString()} searchable`}
+        </Text>
+        <Text style={[styles.monoText, { color: colors.onSurfaceVariant }]}>
+          {' · try a word'}
+        </Text>
+      </View>
+    );
+  }
+
+  if (failed > 0) {
+    return (
+      <Pressable onPress={onPress} disabled={!onPress} style={styles.rowInline}>
+        <Text style={[styles.monoText, { color: colors.onSurfaceVariant }]}>
+          {`${completed.toLocaleString()} searchable · `}
+        </Text>
+        <Text style={[styles.monoText, { color: '#EF4444' }]}>
+          {`${failed.toLocaleString()} need retry`}
+        </Text>
+      </Pressable>
+    );
   }
 
   return (
     <View style={styles.rowInline}>
-      <Text style={[styles.monoText, { color: colors.primary }]}>
-        {processedCount.toLocaleString()}
-      </Text>
       <Text style={[styles.monoText, { color: colors.onSurfaceVariant }]}>
-        {` searchable · ${(pending + running).toLocaleString()} remaining`}
-      </Text>
-    </View>
-  );
-}
-
-function DefaultText({ count }: { count?: number }) {
-  const colors = useThemeColors();
-  return (
-    <View style={styles.rowInline}>
-      <Text style={[styles.monoText, { color: colors.onSurfaceVariant }]}>
-        {count !== undefined ? `${count.toLocaleString()} screenshots · all searchable` : 'Your library is ready'}
+        {`${completed.toLocaleString()} searchable`}
       </Text>
     </View>
   );
@@ -134,9 +108,10 @@ const styles = StyleSheet.create({
   rowInline: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
   },
   monoText: {
     fontFamily: 'JetBrainsMono_500Medium',
-    fontSize: 14,
+    fontSize: 13.5,
   },
 });

@@ -13,7 +13,7 @@ import {
 } from 'heroui-native';
 
 import { useThemeColors } from '@/theme';
-import { useJobJournalStore, useDiscoveryEngineStats } from '@/hooks';
+import { useJobJournalStore, useDiscoveryEngineStats, usePermissionContext } from '@/hooks';
 import { IconView } from '@/ui/IconView';
 import { GitHubIcon } from '@/ui/icons';
 import { Wordmark } from '@/ui/brand';
@@ -30,6 +30,12 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
   const insets = useSafeAreaInsets();
   const sync = useJobJournalStore(state => state.sync);
   const isSyncing = useJobJournalStore(state => state.isSyncing);
+  const isPaused = useJobJournalStore(state => state.isPaused);
+  const isProcessing = useJobJournalStore(state => state.isProcessing);
+  const pause = useJobJournalStore(state => state.pause);
+  const resume = useJobJournalStore(state => state.resume);
+  const retryFailed = useJobJournalStore(state => state.retryFailed);
+  const { hasNotificationPermission, checkAndRequestNotificationPermission } = usePermissionContext();
   const [isExporting, setIsExporting] = useState(false);
 
   const appVersion = Constants?.expoConfig?.version ?? '1.9.0';
@@ -49,6 +55,30 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
       console.error('[AboutCommunitySheet] Rescan failed:', e);
     }
   }, [sync]);
+
+  const handleTogglePause = useCallback(() => {
+    if (isPaused) {
+      resume();
+    } else {
+      pause();
+    }
+  }, [isPaused, pause, resume]);
+
+  const handleRetryFailed = useCallback(async () => {
+    try {
+      await retryFailed();
+    } catch (e) {
+      console.error('[AboutCommunitySheet] Retry failed:', e);
+    }
+  }, [retryFailed]);
+
+  const handleEnableNotifications = useCallback(async () => {
+    try {
+      await checkAndRequestNotificationPermission();
+    } catch (e) {
+      console.warn('[AboutCommunitySheet] Notification prompt failed:', e);
+    }
+  }, [checkAndRequestNotificationPermission]);
 
   const openUrl = useCallback(async (url: string) => {
     try {
@@ -116,30 +146,14 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
 
           {/* Card 1: Discovery Engine & Library Status */}
           <Card variant="secondary" className="rounded-2xl p-4 gap-3.5 border border-border">
-            {/* Header: Title + Rescan Button */}
+            {/* Header */}
             <View style={styles.engineHeaderRow}>
               <Text style={[styles.sectionCaption, { color: colors.onSurface }]}>
                 DISCOVERY ENGINE
               </Text>
-
-              <Button
-                size="sm"
-                variant="secondary"
-                onPress={handleRescan}
-                isDisabled={isSyncing}
-                className="rounded-full px-2.5 py-1"
-                style={styles.headerRescanBtn}
-              >
-                <IconView 
-                  name="sync" 
-                  size={13} 
-                  weight="medium"
-                  tintColor={colors.onSecondaryContainer} 
-                />
-                <Button.Label style={[styles.rescanText, { color: colors.onSecondaryContainer }]}>
-                  {isSyncing ? 'Scanning...' : 'Rescan'}
-                </Button.Label>
-              </Button>
+              <Text style={[styles.engineStateLabel, { color: isPaused ? '#F59E0B' : colors.onSurfaceVariant }]}>
+                {isPaused ? 'Paused' : pendingCount > 0 || isProcessing ? 'Indexing' : 'Ready'}
+              </Text>
             </View>
 
             {/* Semicircle Radial Chart */}
@@ -193,6 +207,83 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
                 </View>
               </View>
             </View>
+
+            <Separator variant="thin" />
+
+            {/* Compact Engine Control Row */}
+            <View style={styles.controlsRow}>
+              {(pendingCount > 0 || isProcessing || isPaused) && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onPress={handleTogglePause}
+                  className="flex-1 rounded-xl"
+                  style={styles.controlBtn}
+                >
+                  <IconView
+                    name={isPaused ? 'play_arrow' : 'pause'}
+                    size={15}
+                    weight="medium"
+                    tintColor={colors.onSecondaryContainer ?? colors.onSurface}
+                  />
+                  <Button.Label style={[styles.controlBtnText, { color: colors.onSecondaryContainer ?? colors.onSurface }]}>
+                    {isPaused ? 'Resume' : 'Pause'}
+                  </Button.Label>
+                </Button>
+              )}
+
+              <Button
+                size="sm"
+                variant="secondary"
+                onPress={handleRescan}
+                isDisabled={isSyncing}
+                className="flex-1 rounded-xl"
+                style={styles.controlBtn}
+              >
+                <IconView
+                  name="sync"
+                  size={15}
+                  weight="medium"
+                  tintColor={colors.onSecondaryContainer ?? colors.onSurface}
+                />
+                <Button.Label style={[styles.controlBtnText, { color: colors.onSecondaryContainer ?? colors.onSurface }]}>
+                  {isSyncing ? 'Scanning...' : 'Rescan'}
+                </Button.Label>
+              </Button>
+
+              {failedCount > 0 && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onPress={handleRetryFailed}
+                  className="flex-1 rounded-xl"
+                  style={styles.controlBtn}
+                >
+                  <IconView
+                    name="refresh"
+                    size={15}
+                    weight="medium"
+                    tintColor="#EF4444"
+                  />
+                  <Button.Label style={[styles.controlBtnText, { color: '#EF4444' }]}>
+                    {`Retry (${failedCount})`}
+                  </Button.Label>
+                </Button>
+              )}
+            </View>
+
+            {hasNotificationPermission === false && pendingCount > 0 && (
+              <PressableFeedback
+                onPress={handleEnableNotifications}
+                style={[styles.notifNudge, { backgroundColor: tileBg }]}
+              >
+                <PressableFeedback.Highlight />
+                <IconView name="notifications_off" size={14} weight="medium" tintColor={colors.onSurfaceVariant} />
+                <Text style={[styles.notifNudgeText, { color: colors.onSurfaceVariant }]}>
+                  Enable notifications for smoother background indexing
+                </Text>
+              </PressableFeedback>
+            )}
           </Card>
 
           {/* Card 2: Community & Open Source Hub */}
@@ -407,6 +498,40 @@ const styles = StyleSheet.create({
   rescanText: {
     fontFamily: 'Inter_500Medium',
     fontSize: 11,
+  },
+  engineStateLabel: {
+    fontFamily: 'JetBrainsMono_500Medium',
+    fontSize: 11.5,
+  },
+  controlsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  controlBtn: {
+    height: 36,
+    borderRadius: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  controlBtnText: {
+    fontFamily: 'Inter_500Medium',
+    fontSize: 12.5,
+  },
+  notifNudge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  notifNudgeText: {
+    fontFamily: 'Inter_400Regular',
+    fontSize: 11.5,
+    flex: 1,
   },
   supportHeaderGroup: {
     gap: 4,

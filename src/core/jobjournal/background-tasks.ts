@@ -36,7 +36,7 @@ let isProcessingActive = false;
  * Does NOT start or stop the foreground service or notifications.
  */
 export async function processUntilEmpty(
-  maxTotal = 1000,
+  maxTotal = Number.POSITIVE_INFINITY,
   batchSize = 25,
   onProgress?: ProcessProgressCallback,
 ): Promise<number> {
@@ -91,7 +91,7 @@ export async function processUntilEmpty(
  * Manages the FGS lifecycle (start, progress updates, stop) around the processing loop.
  */
 export async function runForegroundProcessing(
-  maxTotal = 1000,
+  maxTotal = Number.POSITIVE_INFINITY,
   batchSize = 25,
   onProgress?: ProcessProgressCallback,
 ): Promise<number> {
@@ -127,20 +127,24 @@ export async function runForegroundProcessing(
       onProgress?.(current, total);
     });
 
-    // Final forced update to show completion before dismiss (if not dismissed by user)
-    if (!engineControl.wasDismissed()) {
-      engineControl.setProgress(stats.completed + processedCount, stats.total);
-      void updateSyncNotificationProgress(stats.completed + processedCount, stats.total, true);
+    // Only show completion notification when the queue is truly empty (no remaining jobs).
+    const finalStats = await getJobQueueStats();
+    const isTrulyComplete = finalStats.pending === 0 && finalStats.running === 0;
+    if (!engineControl.wasDismissed() && isTrulyComplete) {
+      engineControl.setProgress(finalStats.completed, finalStats.total);
+      void updateSyncNotificationProgress(finalStats.completed, finalStats.total, true);
     }
 
     return processedCount;
   } finally {
     isProcessingActive = false;
     const wasDismissed = engineControl.wasDismissed();
+    const finalStats = await getJobQueueStats();
+    const isTrulyComplete = finalStats.pending === 0 && finalStats.running === 0;
     engineControl.reset();
-    if (!wasDismissed && processedCount > 0) {
-      await showIndexingCompleteNotification(processedCount);
-    } else {
+    if (!wasDismissed && processedCount > 0 && isTrulyComplete) {
+      await showIndexingCompleteNotification(finalStats.completed);
+    } else if (!engineControl.isPausedByUser()) {
       await stopSyncForegroundService();
     }
   }
@@ -180,6 +184,23 @@ async function processOnce() {
   return processed;
 }
 
+// Mirror pure engineControl pause/resume transitions into the Android notification
+// (notifications are an optional observer — core engine never imports them).
+try {
+  let lastPaused = engineControl.isPaused();
+  engineControl.subscribe((snap) => {
+    if (snap.isPaused === lastPaused) return;
+    lastPaused = snap.isPaused;
+    if (snap.isPaused) {
+      void showPausedSyncNotification(snap.progress.current, snap.progress.total);
+    } else if (!snap.wasDismissed) {
+      void updateSyncNotificationProgress(snap.progress.current, snap.progress.total, true);
+    }
+  });
+} catch (err) {
+  console.warn('[backgroundTasks] Failed to subscribe notification mirror:', err);
+}
+
 // Register Android Foreground Service headless task runner
 try {
   notifee.registerForegroundService(() => {
@@ -188,7 +209,7 @@ try {
       try {
         if (!isProcessingActive) {
           console.log('[backgroundTasks] Headless Foreground Service starting processing loop...');
-          await runForegroundProcessing(1000, 25);
+          await runForegroundProcessing(Number.POSITIVE_INFINITY, 25);
         }
       } catch (err) {
         console.error('[backgroundTasks] Headless Foreground Service error:', err);

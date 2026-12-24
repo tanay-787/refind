@@ -60,6 +60,8 @@ export default function HomeScreen() {
   }
 
   const sync = useJobJournalStore(state => state.sync);
+  const milestoneToast = useJobJournalStore(state => state.milestoneToast);
+  const clearMilestoneToast = useJobJournalStore(state => state.clearMilestoneToast);
   const { hasMediaPermission, hasNotificationPermission, requestPermissions } = usePermissionContext();
   const insets = useSafeAreaInsets();
   const colors = useThemeColors();
@@ -107,6 +109,16 @@ export default function HomeScreen() {
       setSnackbarMessage(null);
     }, 3500);
   }, []);
+
+  useEffect(() => {
+    if (!milestoneToast) return;
+    const timer = setTimeout(() => {
+      clearMilestoneToast();
+    }, 3500);
+    return () => clearTimeout(timer);
+  }, [milestoneToast, clearMilestoneToast]);
+
+  const activeToast = snackbarMessage ?? milestoneToast?.text ?? null;
 
   const handleGrantPermission = async () => {
     const { media } = await requestPermissions();
@@ -206,6 +218,23 @@ export default function HomeScreen() {
         visible={showAbout}
         onDismiss={() => setShowAbout(false)}
       />
+
+      {activeToast && (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.snackbar,
+            {
+              backgroundColor: colors.inverseSurface,
+              bottom: insets.bottom + 16,
+            },
+          ]}
+        >
+          <Text style={[styles.snackbarText, { color: colors.inverseOnSurface }]}>
+            {activeToast}
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
