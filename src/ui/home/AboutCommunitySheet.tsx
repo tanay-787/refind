@@ -3,20 +3,18 @@ import { View, Text, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import Constants from 'expo-constants';
-import { 
-  BottomSheet, 
-  Card, 
-  Button, 
-  Chip, 
-  Separator, 
-  PressableFeedback 
+import {
+  BottomSheet,
+  Card,
+  Button,
+  Separator,
+  PressableFeedback
 } from 'heroui-native';
 
 import { useThemeColors } from '@/theme';
 import { useJobJournalStore, useDiscoveryEngineStats, usePermissionContext } from '@/hooks';
 import { IconView } from '@/ui/IconView';
 import { GitHubIcon } from '@/ui/icons';
-import { Wordmark } from '@/ui/brand';
 import { RadialChart } from '@/ui/charts/radial-chart';
 import { IS_BETA_BUILD, exportLocalMetricsReport } from '@/core/metrics/localMetrics';
 
@@ -116,34 +114,13 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
         <BottomSheet.Overlay />
         <BottomSheet.Content
           backgroundClassName="rounded-t-[28px]"
-          contentContainerClassName="px-5 pt-1 pb-6 gap-3.5"
+          contentContainerClassName="px-5 pt-2 pb-6 gap-3.5"
           contentContainerProps={{
             style: {
               paddingBottom: Math.max(insets.bottom + 16, 28),
             }
           }}
         >
-          {/* Header Branding & Version */}
-          <View style={styles.headerRow}>
-            <View style={styles.brandingGroup}>
-              <Wordmark height={22} color={colors.onSurface} />
-              <Text 
-                style={[
-                  styles.tagline, 
-                  { color: colors.onSurfaceVariant }
-                ]}
-              >
-                100% on-device &bull; Zero cloud &bull; Private
-              </Text>
-            </View>
-
-            <Chip size="sm" variant="soft">
-              <Chip.Label style={[styles.versionText, { color: colors.onSurfaceVariant }]}>
-                {`v${appVersion}${IS_BETA_BUILD ? '-beta' : ''}`}
-              </Chip.Label>
-            </Chip>
-          </View>
-
           {/* Card 1: Discovery Engine & Library Status */}
           <Card variant="secondary" className="rounded-2xl p-4 gap-3.5 border border-border">
             {/* Header */}
@@ -152,7 +129,7 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
                 DISCOVERY ENGINE
               </Text>
               <Text style={[styles.engineStateLabel, { color: isPaused ? '#F59E0B' : colors.onSurfaceVariant }]}>
-                {isPaused ? 'Paused' : pendingCount > 0 || isProcessing ? 'Indexing' : 'Ready'}
+                {isPaused ? 'Paused' : pendingCount > 0 || isProcessing ? 'Active' : 'Idle'}
               </Text>
             </View>
 
@@ -194,11 +171,11 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
                   </View>
                   <View style={styles.stageDotItem}>
                     <View style={[
-                      styles.stageDot, 
+                      styles.stageDot,
                       { backgroundColor: failedCount > 0 ? '#EF4444' : 'rgba(239, 68, 68, 0.35)' }
                     ]} />
                     <Text style={[
-                      styles.stageDotLabel, 
+                      styles.stageDotLabel,
                       { color: failedCount > 0 ? '#EF4444' : colors.onSurfaceVariant }
                     ]}>
                       {`${failedCount.toLocaleString()} Failed`}
@@ -210,7 +187,7 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
 
             <Separator variant="thin" />
 
-            {/* Compact Engine Control Row */}
+            {/* Single Engine Controls Row */}
             <View style={styles.controlsRow}>
               {(pendingCount > 0 || isProcessing || isPaused) && (
                 <Button
@@ -251,38 +228,49 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
                 </Button.Label>
               </Button>
 
-              {failedCount > 0 && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onPress={handleRetryFailed}
-                  className="flex-1 rounded-xl"
-                  style={styles.controlBtn}
+              <Button
+                size="sm"
+                variant="secondary"
+                onPress={handleEnableNotifications}
+                className="flex-1 rounded-xl"
+                style={styles.controlBtn}
+                accessibilityLabel="Configure background indexing notifications"
+              >
+                <IconView
+                  name={hasNotificationPermission ? 'notifications_active' : 'notifications_off'}
+                  size={15}
+                  weight="medium"
+                  tintColor={colors.onSecondaryContainer ?? colors.onSurface}
+                />
+                <Button.Label
+                  style={[
+                    styles.controlBtnText,
+                    { color: colors.onSecondaryContainer ?? colors.onSurface },
+                  ]}
                 >
-                  <IconView
-                    name="refresh"
-                    size={15}
-                    weight="medium"
-                    tintColor="#EF4444"
-                  />
-                  <Button.Label style={[styles.controlBtnText, { color: '#EF4444' }]}>
-                    {`Retry (${failedCount})`}
-                  </Button.Label>
-                </Button>
-              )}
+                  Alerts
+                </Button.Label>
+              </Button>
             </View>
 
-            {hasNotificationPermission === false && pendingCount > 0 && (
-              <PressableFeedback
-                onPress={handleEnableNotifications}
-                style={[styles.notifNudge, { backgroundColor: tileBg }]}
+            {failedCount > 0 && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onPress={handleRetryFailed}
+                className="w-full rounded-xl"
+                style={styles.controlBtn}
               >
-                <PressableFeedback.Highlight />
-                <IconView name="notifications_off" size={14} weight="medium" tintColor={colors.onSurfaceVariant} />
-                <Text style={[styles.notifNudgeText, { color: colors.onSurfaceVariant }]}>
-                  Enable notifications for smoother background indexing
-                </Text>
-              </PressableFeedback>
+                <IconView
+                  name="refresh"
+                  size={15}
+                  weight="medium"
+                  tintColor="#EF4444"
+                />
+                <Button.Label style={[styles.controlBtnText, { color: '#EF4444' }]}>
+                  {`Retry ${failedCount.toLocaleString()} failed`}
+                </Button.Label>
+              </Button>
             )}
           </Card>
 
@@ -311,11 +299,11 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
               <Button.Label style={[styles.heroStarBtnText, { color: colors.onSecondaryContainer ?? colors.onSurface }]}>
                 tanay-787/refind
               </Button.Label>
-              <IconView 
-                name="arrow_outward" 
-                size={14} 
-                weight="medium" 
-                tintColor={colors.onSecondaryContainer ?? colors.onSurface} 
+              <IconView
+                name="arrow_outward"
+                size={14}
+                weight="medium"
+                tintColor={colors.onSecondaryContainer ?? colors.onSurface}
               />
             </Button>
 
@@ -330,17 +318,17 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
               >
                 <PressableFeedback.Highlight />
                 <View style={styles.tileHeader}>
-                  <IconView 
-                    name="bug_report" 
-                    size={20} 
-                    weight="medium" 
-                    tintColor={colors.onSurface} 
+                  <IconView
+                    name="bug_report"
+                    size={20}
+                    weight="medium"
+                    tintColor={colors.onSurface}
                   />
-                  <IconView 
-                    name="arrow_outward" 
-                    size={14} 
-                    weight="regular" 
-                    tintColor={colors.outline} 
+                  <IconView
+                    name="arrow_outward"
+                    size={14}
+                    weight="regular"
+                    tintColor={colors.outline}
                   />
                 </View>
                 <Text style={[styles.tileTitle, { color: colors.onSurface }]}>
@@ -358,17 +346,17 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
               >
                 <PressableFeedback.Highlight />
                 <View style={styles.tileHeader}>
-                  <IconView 
-                    name="code" 
-                    size={20} 
-                    weight="medium" 
-                    tintColor={colors.onSurface} 
+                  <IconView
+                    name="code"
+                    size={20}
+                    weight="medium"
+                    tintColor={colors.onSurface}
                   />
-                  <IconView 
-                    name="arrow_outward" 
-                    size={14} 
-                    weight="regular" 
-                    tintColor={colors.outline} 
+                  <IconView
+                    name="arrow_outward"
+                    size={14}
+                    weight="regular"
+                    tintColor={colors.outline}
                   />
                 </View>
                 <Text style={[styles.tileTitle, { color: colors.onSurface }]}>
@@ -403,7 +391,7 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
             </Button>
           )}
           <Text style={[styles.footerText, { color: colors.onSurfaceVariant }]}>
-            Licensed under Apache 2.0 &bull; 100% Local-First
+            {`v${appVersion}${IS_BETA_BUILD ? '-beta' : ''} • Nothing ever leaves your device`}
           </Text>
         </BottomSheet.Content>
       </BottomSheet.Portal>
@@ -519,19 +507,32 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_500Medium',
     fontSize: 12.5,
   },
-  notifNudge: {
+  notifRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     borderRadius: 10,
     overflow: 'hidden',
   },
-  notifNudgeText: {
-    fontFamily: 'Inter_400Regular',
+  notifLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  notifRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  notifLabel: {
+    fontFamily: 'Inter_500Medium',
+    fontSize: 13,
+  },
+  notifStatus: {
+    fontFamily: 'JetBrainsMono_500Medium',
     fontSize: 11.5,
-    flex: 1,
   },
   supportHeaderGroup: {
     gap: 4,
