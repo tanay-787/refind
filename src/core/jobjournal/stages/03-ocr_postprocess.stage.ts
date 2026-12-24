@@ -1,6 +1,9 @@
 import { getOcrResult, type OcrBlock } from './02-ocr.stage';
 import { getJobJournalDatabase } from '../storage/database';
+import { canonicalize } from '../search/core';
 import type { JobJournalJob } from '../types';
+
+export { canonicalize };
 
 export interface OcrPostprocessedResult {
   text: string;
@@ -77,23 +80,6 @@ function deduplicateAndFilterBlocks(blocks: OcrBlock[]): OcrBlock[] {
     if (Math.abs(yDiff) < 12) return a.frame.x - b.frame.x;
     return yDiff;
   });
-}
-
-/**
- * Normalizes visually similar characters to a canonical base for OCR stability.
- * Bridges errors like I/l/1, 0/O, etc.
- */
-export function canonicalize(text: string): string {
-  if (!text) return '';
-  return text
-    .normalize('NFKD') // Separate accents/marks
-    .replace(/[\u0300-\u036f]/g, '') // Remove marks
-    .toLowerCase()
-    .replace(/[0oO]/g, 'o') // Normalize zero and O
-    .replace(/[1lLiI|]/g, 'i') // Normalize one, l, i, and pipe
-    .replace(/[sS5]/g, 's') // Normalize s and 5
-    .replace(/[zZ2]/g, 'z') // Normalize z and 2
-    .trim();
 }
 
 export async function runOcrPostprocessStage(job: JobJournalJob): Promise<OcrPostprocessedResult> {

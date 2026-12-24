@@ -24,13 +24,12 @@ import type { JobJournalJob, JobJournalStage, JobJournalStageExecution } from '.
 
 import { runOcrStage } from './stages/02-ocr.stage';
 import { runOcrPostprocessStage } from './stages/03-ocr_postprocess.stage';
-import { runKeywordsStage } from './stages/05-keywords.stage';
 import { runIndexFtsStage } from './stages/06-index_fts.stage';
+import { IS_BETA_BUILD, classifyErrorCode, recordStageMetric } from '@/core/metrics/localMetrics';
 
 const STAGE_TIMEOUTS: Record<JobJournalStage, number> = {
   ocr: 120_000,
   ocr_postprocess: 30_000,
-  keywords: 60_000,
   index_fts: 120_000,
 };
 
@@ -71,7 +70,6 @@ async function getJob(jobId: string): Promise<JobJournalJob | null> {
 
 function getCheckpointPointer(jobId: string, stage: JobJournalStage) {
   if (stage === 'index_fts') return `screenshot_search_index:${jobId}`;
-  if (stage === 'keywords') return `keyword_stage_results:${jobId}`;
   if (stage === 'ocr_postprocess') return `ocr_postprocess_stage_results:${jobId}`;
   if (stage === 'ocr') return `ocr_stage_results:${jobId}`;
   return `metadata_stage_results:${jobId}`;
@@ -96,15 +94,6 @@ async function validateStageInput(jobId: string, stage: JobJournalStage): Promis
       columns: { text: true }
     });
     if (!res) return 'OCR result missing';
-    return null;
-  }
-
-  if (stage === 'keywords') {
-    const res = await db.query.ocrPostprocessStageResults.findFirst({
-      where: eq(ocrPostprocessStageResults.jobId, jobId),
-      columns: { text: true }
-    });
-    if (!res) return 'OCR postprocess result missing';
     return null;
   }
 
@@ -140,6 +129,20 @@ async function runStageExecution(execution: JobJournalStageExecution): Promise<b
     return true;
   }
 
+  const stageStartMs = IS_BETA_BUILD ? Date.now() : 0;
+  let isLandscape: boolean | null = null;
+  let textLen: number | null = null;
+  if (IS_BETA_BUILD && execution.stage === 'ocr') {
+    const db = await getDrizzleDb();
+    const meta = await db.query.metadataStageResults.findFirst({
+      where: eq(metadataStageResults.jobId, job.id),
+      columns: { width: true, height: true },
+    });
+    if (meta?.width && meta?.height) {
+      isLandscape = meta.width > meta.height;
+    }
+  }
+
   let heartbeat: ReturnType<typeof setInterval> | null = null;
   try {
     heartbeat = setInterval(() => {
@@ -153,6 +156,14 @@ async function runStageExecution(execution: JobJournalStageExecution): Promise<b
       case 'ocr': {
         try {
           result = await promiseWithTimeout(runOcrStage(job), timeoutMs);
+          if (IS_BETA_BUILD && result.status === 'completed') {
+            const db = await getDrizzleDb();
+            const ocrRow = await db.query.ocrStageResults.findFirst({
+              where: eq(ocrStageResults.jobId, job.id),
+              columns: { text: true },
+            });
+            textLen = ocrRow?.text?.trim().length ?? 0;
+          }
         } catch (err) {
           result = { status: 'failed', error: err instanceof Error ? err.message : 'Stage timed out' };
         }
@@ -160,16 +171,9 @@ async function runStageExecution(execution: JobJournalStageExecution): Promise<b
       }
       case 'ocr_postprocess': {
         try {
-          await promiseWithTimeout(runOcrPostprocessStage(job), timeoutMs);
+          const postRes = await promiseWithTimeout(runOcrPostprocessStage(job), timeoutMs);
+          if (IS_BETA_BUILD) textLen = postRes.text.length;
           result = { status: 'completed' };
-        } catch (err) {
-          result = { status: 'failed', error: err instanceof Error ? err.message : 'Stage timed out' };
-        }
-        break;
-      }
-      case 'keywords': {
-        try {
-          result = await promiseWithTimeout(runKeywordsStage(job), timeoutMs);
         } catch (err) {
           result = { status: 'failed', error: err instanceof Error ? err.message : 'Stage timed out' };
         }
@@ -196,6 +200,17 @@ async function runStageExecution(execution: JobJournalStageExecution): Promise<b
   }
 
   console.log(`[runner] Stage ${execution.stage} finished with status: ${result.status}${result.error ? ` (Error: ${result.error})` : ''}`);
+
+  if (IS_BETA_BUILD) {
+    void recordStageMetric({
+      stage: execution.stage,
+      durationMs: Date.now() - stageStartMs,
+      isLandscape,
+      textLen,
+      status: result.status,
+      errorCode: result.status === 'failed' ? classifyErrorCode(result.error, result.errorCode) : null,
+    });
+  }
 
   if (result.status === 'completed') {
     try {

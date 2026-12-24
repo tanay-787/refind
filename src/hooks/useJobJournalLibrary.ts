@@ -28,7 +28,7 @@ function normalizeJobStage(
   
   if (stage === 'metadata') return 'metadata';
   if (stage === 'ocr' || stage === 'ocr_postprocess') return 'ocr';
-  if (stage === 'keywords' || stage === 'index_fts') return 'enrichment';
+  if (stage === 'index_fts') return 'enrichment';
   
   return 'new';
 }

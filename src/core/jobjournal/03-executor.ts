@@ -14,14 +14,12 @@ const LEASE_DURATION_MS = 5 * 60 * 1000;
 const STAGE_DEPENDENCIES: Record<JobJournalStage, JobJournalStage[]> = {
   ocr: [],
   ocr_postprocess: ['ocr'],
-  keywords: ['ocr_postprocess'],
-  index_fts: ['ocr_postprocess', 'keywords'],
+  index_fts: ['ocr_postprocess'],
 };
 
 const STAGE_CHILDREN: Record<JobJournalStage, JobJournalStage[]> = {
   ocr: ['ocr_postprocess'],
-  ocr_postprocess: ['keywords', 'index_fts'],
-  keywords: ['index_fts'],
+  ocr_postprocess: ['index_fts'],
   index_fts: [],
 };
 

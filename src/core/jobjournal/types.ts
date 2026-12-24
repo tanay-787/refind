@@ -3,7 +3,6 @@ export type JobJournalStatus = 'pending' | 'running' | 'completed' | 'failed';
 export type JobJournalStage =
   | 'ocr'
   | 'ocr_postprocess'
-  | 'keywords'
   | 'index_fts';
 
 export type JobJournalJob = {
