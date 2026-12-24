@@ -6,6 +6,15 @@ class ExpoMlkitOcrModule extends NativeModule {
     throw new Error('ExpoMlkitOcr is not supported on web');
   }
 
+  async recognizeTiled(
+    _imageUri: string,
+    _maxTileWidth: number,
+    _overlapPx: number,
+    _maxScale: number,
+  ): Promise<OcrResult> {
+    throw new Error('ExpoMlkitOcr is not supported on web');
+  }
+
   async getAvailableLanguages(): Promise<DetectorType[]> {
     return [];
   }

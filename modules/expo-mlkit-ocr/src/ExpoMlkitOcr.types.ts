@@ -27,4 +27,4 @@ export interface OcrResult {
   blocks: OcrBlock[];
 }
 
-export type DetectorType = 'latin' | 'devanagari';
+export type DetectorType = 'latin';
