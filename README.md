@@ -34,8 +34,8 @@ The cloud does not deserve to see your life. Your flight bookings, medical recei
 
 - 🔍 **Private Recall Search**: Search screenshots using natural words you remember. A dual-leg SQLite FTS5 prefix and trigram tokenization engine with dynamic query-conditioned reranking surfaces results instantly as you type.
 - 🔎 **On-Demand Text Extraction**: Tap into any screenshot in the viewer to crop and scan text on demand. Surfaces extracted text cleanly in a bottom sheet with 1-tap copy and share. *(Interactive bounding box overlay on the roadmap).*
-- ⚡ **In-Tree Kotlin OCR Module (`expo-mlkit-ocr`)**: Built using Kotlin coroutines and modern Expo Modules JSI bindings. Bundles the offline Google ML Kit **Latin** script model directly at the native Gradle level for high-throughput (~2 screenshots/sec) indexing with zero network latency.
-- 🛡️ **Durable Background DAG Pipeline (`JobJournal`)**: Resumable, crash-resilient background processing orchestrator with SQLite-backed state tracking, lease-based locking, and foreground notification controls (Pause/Resume/Progress) to prevent Android Doze kills.
+- ⚡ **In-Tree Kotlin OCR Module (`expo-mlkit-ocr`)**: Built using Kotlin coroutines and modern Expo Modules JSI bindings. Bundles the offline Google ML Kit **Latin** script model directly at the native Gradle level with in-memory landscape tiling (`1.62 screenshots/sec` end-to-end, `429 ms` portrait / `574 ms` landscape p50 OCR, zero network egress).
+- 🛡️ **Durable Background DAG Pipeline (`JobJournal`)**: Resumable, crash-resilient 3-stage pipeline with SQLite-backed state tracking, lease-based locking, in-app **Pause / Resume / Retry** controls, and an optional foreground notification mirror.
 - 📱 **Native Material You UX**: Edge-to-edge design, fluid gesture interactions (pinch-to-zoom, pan, swipe-to-dismiss), and adaptive dark/light Material You theming built with HeroUI Native.
 
 ---
@@ -51,7 +51,7 @@ Refind requests only the minimal permissions required to index and search screen
 | `POST_NOTIFICATIONS` | Displays indexing progress and provides notification action buttons to pause or resume background jobs. |
 | `ACCESS_MEDIA_LOCATION` | Preserves screenshot metadata for chronological ordering. |
 
-> **Privacy Guarantee**: Refind contains no tracking SDKs, no ad networks, and no analytics. Refind will never upload your photos, extracted text, or search queries.
+> **Zero-Network Release Guarantee**: Refind contains no tracking SDKs, no ad networks, and no app analytics. Release builds physically strip `INTERNET`, `ACCESS_NETWORK_STATE`, and Google DataTransport upload components via [`plugins/withHardenedPrivacy.js`](plugins/withHardenedPrivacy.js). See [`PRIVACY.md`](PRIVACY.md) for details.
 
 ---
 
@@ -81,15 +81,21 @@ Android MediaStore (Screenshots)
                               │  [Stage 02: Postprocess]         │ (Cleaning, Script Detection)
                               │             │                    │
                               │             ▼                    │
-                              │  [Stage 03: Keywords]            │ (TF-IDF & Token Expansion)
-                              │             │                    │
-                              │             ▼                    │
-                              │  [Stage 04: Index FTS5]          │ (Trigram + Standard FTS5)
+                              │  [Stage 03: Index FTS5]          │ (In-memory tokens + FTS5/Trigram)
                               └──────────────────────────────────┘
                                         │
                                         ▼
                            [Query-Conditioned Recall Search]
 ```
+
+### Measured Performance (`4,097` screenshots, Realme RMX3867, Android 14)
+
+- **Search latency:** `10 ms` p50 / `93 ms` p95 (down from `181 ms` / `405 ms`)
+- **End-to-end indexing:** `617 ms` mean / `1.62 screenshots/sec` (down from `1,427 ms` / `0.70/sec`), `0 / 12,291` stage failures
+- **Landscape tiled OCR:** `574 ms` p50 / `926 ms` p99 (down from `1,342 ms` / `8,412 ms`)
+- **Footprint:** `58.1 MB` release APK (`-15.1%`), `120.6 MB` SQLite DB (`29.4 KB/shot`, `-41.0%`), `401.6 MB` post-run PSS memory
+
+Full methodology and before → after scorecard: [`.docs/BENCHMARKS.md`](.docs/BENCHMARKS.md).
 
 For in-depth details on the pipeline DAG, see [`MODULE_STRUCTURE.md`](src/core/jobjournal/MODULE_STRUCTURE.md) and the [`.docs/`](.docs/) directory.
 
