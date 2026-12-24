@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
@@ -18,6 +18,7 @@ import { IconView } from '@/ui/IconView';
 import { GitHubIcon } from '@/ui/icons';
 import { Wordmark } from '@/ui/brand';
 import { RadialChart } from '@/ui/charts/radial-chart';
+import { IS_BETA_BUILD, exportLocalMetricsReport } from '@/core/metrics/localMetrics';
 
 interface AboutCommunitySheetProps {
   visible: boolean;
@@ -29,6 +30,7 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
   const insets = useSafeAreaInsets();
   const sync = useJobJournalStore(state => state.sync);
   const isSyncing = useJobJournalStore(state => state.isSyncing);
+  const [isExporting, setIsExporting] = useState(false);
 
   const appVersion = Constants?.expoConfig?.version ?? '1.9.0';
 
@@ -55,6 +57,18 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
       console.warn('[AboutCommunitySheet] Failed to open URL:', e);
     }
   }, []);
+
+  const handleExportMetrics = useCallback(async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      await exportLocalMetricsReport();
+    } catch (e) {
+      console.error('[AboutCommunitySheet] Metrics export failed:', e);
+    } finally {
+      setIsExporting(false);
+    }
+  }, [isExporting]);
 
   const tileBg = colors.surfaceContainerHighest ?? colors.surfaceVariant;
   const trackColor = colors.surfaceContainerHighest ?? 'rgba(255, 255, 255, 0.08)';
@@ -95,7 +109,7 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
 
             <Chip size="sm" variant="soft">
               <Chip.Label style={[styles.versionText, { color: colors.onSurfaceVariant }]}>
-                {`v${appVersion}`}
+                {`v${appVersion}${IS_BETA_BUILD ? '-beta' : ''}`}
               </Chip.Label>
             </Chip>
           </View>
@@ -276,7 +290,27 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
             </View>
           </Card>
 
-          {/* Footer */}
+            {/* Footer */}
+          {IS_BETA_BUILD && (
+            <Button
+              size="md"
+              variant="secondary"
+              onPress={handleExportMetrics}
+              isDisabled={isExporting}
+              className="w-full rounded-xl flex-row items-center justify-center gap-2"
+              style={styles.heroStarBtn}
+            >
+              <IconView
+                name="analytics"
+                size={16}
+                weight="medium"
+                tintColor={colors.onSecondaryContainer ?? colors.onSurface}
+              />
+              <Button.Label style={[styles.heroStarBtnText, { color: colors.onSecondaryContainer ?? colors.onSurface }]}>
+                {isExporting ? 'Exporting metrics...' : 'Export Metrics JSON (Beta)'}
+              </Button.Label>
+            </Button>
+          )}
           <Text style={[styles.footerText, { color: colors.onSurfaceVariant }]}>
             Licensed under Apache 2.0 &bull; 100% Local-First
           </Text>

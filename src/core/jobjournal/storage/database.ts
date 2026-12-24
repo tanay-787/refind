@@ -71,6 +71,36 @@ async function initializeDatabase(expoDb: SQLite.SQLiteDatabase): Promise<ExpoSQ
       result TEXT NOT NULL
     );`);
 
+    // 6. Beta-only local anonymous metrics tables (zero PII / content)
+    if (process.env.EXPO_PUBLIC_APP_VARIANT === 'beta') {
+      await expoDb.execAsync(`
+        CREATE TABLE IF NOT EXISTS local_stage_metrics (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          stage TEXT NOT NULL,
+          duration_ms REAL NOT NULL,
+          is_landscape INTEGER,
+          text_len INTEGER,
+          status TEXT NOT NULL,
+          error_code TEXT,
+          ts INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS local_search_metrics (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          word_count INTEGER NOT NULL,
+          fts_ms REAL NOT NULL,
+          trigram_ms REAL NOT NULL,
+          rerank_ms REAL NOT NULL,
+          total_ms REAL NOT NULL,
+          fts_candidates INTEGER NOT NULL,
+          tri_candidates INTEGER NOT NULL,
+          result_count INTEGER NOT NULL,
+          hit_limit_100 INTEGER NOT NULL,
+          error_count INTEGER NOT NULL,
+          ts INTEGER NOT NULL
+        );
+      `);
+    }
+
     try {
       await performIntegrityCheck(expoDb);
     } catch { /* ignore */ }

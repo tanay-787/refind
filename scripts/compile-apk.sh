@@ -46,6 +46,10 @@ for arg in "${@:-}"; do
       export EXPO_PUBLIC_TARGET_DEMO="true"
       echo "🎯 Target set to demo screenshots (EXPO_PUBLIC_TARGET_DEMO=true)"
       ;;
+    --beta)
+      export EXPO_PUBLIC_APP_VARIANT="beta"
+      echo "📊 Beta metrics enabled (EXPO_PUBLIC_APP_VARIANT=beta)"
+      ;;
   esac
 done
 
