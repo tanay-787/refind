@@ -67,11 +67,11 @@ export function LiveStatusText({ onPress }: LiveStatusTextProps) {
   if (pending > 0 || isProcessing) {
     return (
       <View style={styles.rowInline}>
-        <Text style={[styles.monoText, { color: colors.primary }]}>
+        <Text
+          numberOfLines={1}
+          style={[styles.monoText, { color: colors.primary }]}
+        >
           {`${completed.toLocaleString()} screenshots searchable`}
-        </Text>
-        <Text style={[styles.monoText, { color: colors.onSurfaceVariant }]}>
-          {' · try a word'}
         </Text>
       </View>
     );
