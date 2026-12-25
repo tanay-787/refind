@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.2](https://github.com/tanay-787/refind/compare/refind-v1.12.1...refind-v1.12.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **android:** remove expo-background-task to fix WorkManager SecurityException ([f7e1eb7](https://github.com/tanay-787/refind/commit/f7e1eb7207d3179348d25e21885b71c0a297d32d))
+
 ## [1.12.1](https://github.com/tanay-787/refind/compare/refind-v1.12.0...refind-v1.12.1) (2026-12-25)
 
 
