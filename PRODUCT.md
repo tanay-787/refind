@@ -43,15 +43,15 @@ Refind pioneers **Instrument-Grade Software**:
 |---|---|
 | **App Name** | Refind |
 | **Package Identifier** | `com.tanay22.refind` |
-| **Current Version** | `1.10.0` (Build 26) |
+| **Current Version** | `1.11.0` |
 | **Platform Target** | Android 8.0+ (API Level 26+) |
-| **Target Architecture** | ARM64 (`arm64-v8a`), ARMv7 (`armeabi-v7a`), x86_64 |
+| **Target Architecture** | ARM64 (`arm64-v8a`) single-ABI release APK (`~58 MB`) |
 | **Core Framework** | React Native `0.85.3` / Expo SDK `56.0.11` (New Architecture ready) |
 | **Primary Languages** | TypeScript (App & Pipeline), Kotlin (Native OCR Module), SQL (FTS5 Engine) |
 | **Styling & Design** | HeroUI Native `1.0.11` + Uniwind (Tailwind CSS v4) + Material You Dynamic Color Engine |
 | **Local Storage** | SQLite (`expo-sqlite` with WAL mode & FTS5) + Drizzle ORM `0.45.2` |
 | **License** | Apache License, Version 2.0 |
-| **Distribution** | GitHub Releases, Obtainium (auto-updating via GitHub API), Accrescent / Play Store (future) |
+| **Distribution** | GitHub Releases (`arm64-v8a` APK), Obtainium, IzzyOnDroid (hardening complete) |
 
 ---
 
@@ -88,13 +88,14 @@ May 2026                     June 2026                 July - Sept 2026         
   - The multi-tab system was deleted in favor of a **unified, single-screen home route** (`src/app/home.tsx`).
   - The UI adopted modern local-AI patterns: **Progressive Ingestion** and **Search Before Complete**. Technical metrics were encapsulated into an interactive `AboutCommunitySheet` featuring an aesthetic `RadialChart` discovery breakdown.
 
-### 3.3 Pivot 3: Pipeline Execution Flow (Breadth-First to Depth-First Fused Execution)
+### 3.3 Pivot 3: Pipeline Execution Flow (Breadth-First to Depth-First 3-Stage DAG)
 * **Initial Direction (June 2026)**: The pipeline runner executed stage-by-stage across the entire library queue (e.g., executing OCR across 2,000 items, then post-processing all 2,000, then indexing all 2,000).
 * **The Problem**: Unacceptable **Time-to-First-Value (TTFV)**. If a user had 3,000 screenshots, zero screenshots became searchable until the entire batch completed the final indexing stage.
-* **The Strategic Shift (July 2026 - Commits `33b74a5`, `ff691e6`, `7adc51b`)**:
+* **The Strategic Shift (July 2026 → December 2026 - Commits `33b74a5`, `ff691e6`, `7adc51b`, `7f5646d`)**:
   - Shifted image metadata extraction directly into the initial `intake` stage.
-  - Replaced FIFO breadth-first scheduling with **Depth-First Fused Job Execution** (`runNextJobToCompletion`): each screenshot is driven through all stages (`ocr` → `ocr_postprocess` → `keywords` → `index_fts`) consecutively.
-  - *Outcome*: Screenshot #1 is searchable within ~500ms of app launch, allowing immediate querying while the remaining thousands index in the background.
+  - Replaced FIFO breadth-first scheduling with **Depth-First Fused Job Execution** (`runNextJobToCompletion`).
+  - In December 2026 (`7f5646d`), deleted the redundant `05-keywords.stage.ts` stage (`452,248` redundant rows removed across `3,386` shots). Each screenshot now runs through a **3-stage DAG**: `ocr` → `ocr_postprocess` → `index_fts` (in-memory token expansion inside a single `BEGIN`/`COMMIT` transaction).
+  - *Outcome*: Screenshot #1 is searchable within ~600ms of launch, SQLite DB size per screenshot dropped `-41.0%` (`49.87 → 29.43 KB/shot`), and post-OCR indexing sped up `2.42×`.
 
 ### 3.4 Pivot 4: UI Engine Architecture (Jetpack Compose Host to Pure React Native + HeroUI Native)
 * **Initial Direction (Late June 2026 - Commit `b2967f0`)**: Refind migrated its screen hierarchy to Android Jetpack Compose via `@expo/ui` (`Host` and `Surface` components) to achieve native Material 3 theming.
@@ -112,11 +113,15 @@ May 2026                     June 2026                 July - Sept 2026         
   - Models were downloaded on-demand by Google Play Services, causing OCR to fail completely if the user launched Refind while offline or on ungoogled Android ROMs (GrapheneOS, CalyxOS, LineageOS).
   - Required brittle Gradle build patches (`withMlKitBundled.js`, `modify-gradle-props.js`).
   - Bridge serialization throttled throughput to ~1 screenshot/sec.
-* **The Strategic Shift (November 8, 2026 - Commits `6e64816`, `4c1863d`)**:
+* **The Strategic Shift (November – December 2026 - Commits `6e64816`, `4c1863d`, `5e5e085`)**:
   - Developed a custom, in-tree Expo module: **`expo-mlkit-ocr`** (`modules/expo-mlkit-ocr/`).
-  - Implemented in Kotlin using structured coroutines (`Dispatchers.Default`) and modern Expo JSI bindings.
-  - Bundled offline Google ML Kit models (**Latin / English** script, with Devanagari on the way) directly in the Gradle build dependencies.
-  - *Outcome*: Throughput doubled to **~2 screenshots/sec**, full offline capability was guaranteed, and third-party workarounds were eliminated.
+  - Implemented in Kotlin using structured coroutines (`Dispatchers.Default`), modern Expo JSI bindings, a singleton `TextRecognizer`, in-memory landscape tiling (capped at `1600px` tile width), and explicit `bitmap.recycle()`.
+  - Bundled offline Google ML Kit **Latin** model directly in Gradle (dropped Devanagari in `5e5e085` to reduce binary size and memory footprint).
+  - *Outcome*: Full offline capability with zero temp JPEG round-trips; measured on RMX3867 (`4,097` screenshots) at **`429 ms` p50 portrait OCR**, **`574 ms` p50 landscape tiled OCR** (`2.34×` faster p50, `9.1×` faster p99), and **`617.2 ms` mean end-to-end (`1.62` screenshots/sec)** with `0` failures.
+
+### 3.6 Pivot 6: Zero-Network Hardening & Single-ABI Release Pipeline
+* **Privacy Hardening (December 2026 - Commit `9e2dbee`)**: Custom Expo config plugin `plugins/withHardenedPrivacy.js` strips `INTERNET`, `ACCESS_NETWORK_STATE`, `SYSTEM_ALERT_WINDOW`, and biometric permissions in release builds (`19 → 14` manifest permissions), removes Google DataTransport uploaders, and disables the encrypted Google Dependency Info block (`0x504B4453`). Verified `0 bytes` network traffic on device.
+* **APK Footprint & Release CI (`f7f29c3`, `d9af6b2`)**: Enabled R8 minification & resource shrinking (`68.47 → 58.12 MB`, compressed DEX `16.54 → 6.74 MB`), dropped `sqlite-vec`, and moved release builds off EAS's 4-ABI universal APK (`~155 MB`) onto GitHub Actions via `tanay-787/android-toolchain@main` producing a single signed **`arm64-v8a` APK (`~58 MB`)**.
 
 ---
 
@@ -138,11 +143,12 @@ May 2026                     June 2026                 July - Sept 2026         
                                    │
                                    ▼
 ┌────────────────────────────────────────────────────────────────────────┐
-│            JOBJOURNAL: DURABLE DIRECTED ACYCLIC GRAPH (DAG)            │
+│            JOBJOURNAL: DURABLE 3-STAGE ACYCLIC GRAPH (DAG)             │
 │  ┌──────────────────────────────────────────────────────────────────┐  │
 │  │ STAGE 01: NATIVE OCR (expo-mlkit-ocr Kotlin / JSI)               │  │
 │  │  • Portrait: Fast global pass                                    │  │
-│  │  • Landscape: Tiled Deep Scan (2x upscale, overlapping halves)   │  │
+│  │  • Landscape: In-memory tiled deep scan (capped 1600px width)    │  │
+│  │  • Singleton TextRecognizer + bitmap.recycle()                   │  │
 │  │  • Inverse coordinate projection back to global image space      │  │
 │  └───────────────────────────────┬──────────────────────────────────┘  │
 │                                  ▼                                     │
@@ -151,21 +157,14 @@ May 2026                     June 2026                 July - Sept 2026         
 │  │  • Spatial deduplication (intersection/union ratio > 0.7)        │  │
 │  │  • Gibberish & OCR noise removal (symbol/digit ratio heuristics) │  │
 │  │  • Unicode NFKD canonicalization (I/l/1, 0/O, 5/S mapping)       │  │
-│  │  • Script & language classification (Latin, Devanagari, etc.)    │  │
 │  └───────────────────────────────┬──────────────────────────────────┘  │
 │                                  ▼                                     │
 │  ┌──────────────────────────────────────────────────────────────────┐  │
-│  │ STAGE 03: KEYWORD EXPANSION & TOKENIZATION                       │  │
-│  │  • Exhaustive token splitting (case changes, symbols)            │  │
-│  │  • Sub-token generation (e.g., "ARGxInfyy" -> "Infy", "ARG")     │  │
-│  │  • Bulk chunked insertion into keyword_stage_results             │  │
-│  └───────────────────────────────┬──────────────────────────────────┘  │
-│                                  ▼                                     │
-│  ┌──────────────────────────────────────────────────────────────────┐  │
-│  │ STAGE 04: DUAL-LEG FTS5 INDEXING                                 │  │
-│  │  • Standard FTS5: Cleaned text + expanded keywords               │  │
-│  │  • Trigram FTS5: Raw text for typo & sub-string fallback         │  │
-│  │  • Updates search_readiness state                                │  │
+│  │ STAGE 03: IN-MEMORY TOKENIZATION & DUAL-LEG FTS5 INDEXING        │  │
+│  │  • In-memory token expansion (no separate keywords table)        │  │
+│  │  • Standard FTS5: Cleaned text + expanded keywords (BM25)        │  │
+│  │  • Trigram FTS5: Raw text for typo & substring fallback          │  │
+│  │  • Single BEGIN/COMMIT transaction per screenshot                │  │
 │  └──────────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────┬─────────────────────────────────────┘
                                    │
@@ -193,12 +192,12 @@ Every screenshot constitutes an isolated, durable workflow governed by strict ex
 3. **Hardware "Breathing" Pauses**: During continuous bulk processing, the execution runner introduces a 200ms throttle every 25 completed jobs. This gives the Android garbage collector and the JavaScript event loop time to clear native bitmaps, avoiding Out-Of-Memory (OOM) faults.
 
 ### 4.3 Native OCR & The "Tiled Deep Scan" Strategy (`02-ocr.stage.ts`, `modules/expo-mlkit-ocr`)
-Standard mobile OCR engines routinely miss small text inside high-density UI screenshots (such as landscape dashboards, dense order forms, or games). Refind solves this with an adaptive scanning architecture:
-* **Portrait / Square Images**: Executes a single, fast global OCR pass.
-* **Landscape Images (Tiled Deep Scan)**:
-  1. The image is split into two overlapping vertical tiles (Left and Right halves) with a 100px overlap safety margin.
-  2. Each tile is physically resized to **200% (2.0x upscale factor)** using `expo-image-manipulator` before being passed to ML Kit. This forces physically small characters past ML Kit's minimum recognition threshold.
-  3. **Inverse Coordinate Projection**: Bounding box frames returned from the scaled tiles are mathematically projected back to original global pixel space:
+Standard mobile OCR engines routinely miss small text inside high-density UI screenshots (such as landscape dashboards, dense order forms, or games). Refind solves this with an adaptive scanning architecture implemented natively in Kotlin:
+* **Portrait / Square Images**: Executes a single, fast global OCR pass using a reused singleton `TextRecognizer`.
+* **Landscape Images (In-Memory Tiled Deep Scan)**:
+  1. Splits the decoded `Bitmap` directly in memory into overlapping vertical tiles (avoiding temp JPEG encode/decode round-trips).
+  2. Caps upscaled tile width at `1600px` (down from earlier `2500×2160` 5.4 MP tiles) and calls `bitmap.recycle()` explicitly in `finally` to bound native heap usage (`308.5 MB` PSS post-run).
+  3. **Inverse Coordinate Projection**: Bounding box frames returned from each tile are mathematically projected back to original global pixel space:
      $$X_{global} = \frac{X_{local}}{Scale} + Offset_X$$
      $$Y_{global} = \frac{Y_{local}}{Scale} + Offset_Y$$
      $$Width_{global} = \frac{Width_{local}}{Scale}, \quad Height_{global} = \frac{Height_{local}}{Scale}$$
@@ -213,25 +212,23 @@ Raw OCR outputs contain visual noise, duplicate blocks from tiling, and characte
    - Decomposes accents via Unicode `NFKD`.
    - Maps visually ambiguous glyphs: `0/O` $\rightarrow$ `o`, `1/l/L/i/I/\|` $\rightarrow$ `i`, `s/S/5` $\rightarrow$ `s`, `z/Z/2` $\rightarrow$ `z`.
 
-### 4.5 Keyword Expansion (`05-keywords.stage.ts`)
-To bridge compound words and dense strings (e.g., handles, URLs, order codes):
+### 4.5 In-Memory Token Expansion & FTS5 Writes (`06-index_fts.stage.ts`)
+Previously a standalone stage (`05-keywords.stage.ts`), token expansion now runs entirely in memory during `index_fts` to eliminate redundant SQLite writes (`452,248` rows removed):
 * Splits tokens on casing transitions and non-alphanumeric boundaries (e.g., `"ARGxInfyy"` generates `"ARGx"`, `"Infyy"`, `"Infy"`, and `"ARG"`).
 * Generates prefixes and suffixes for long tokens ($>6$ characters).
-* Persists searchable units in `keyword_stage_results` using transactional batch insertion.
+* Writes `screenshot_search_index`, `screenshot_search_trigram`, and readiness state inside a single `BEGIN`/`COMMIT` transaction.
 
-### 4.6 Dual-Leg Search & Query-Conditioned Reranking (`hybrid.ts`)
+### 4.6 Dual-Leg Search & Query-Conditioned Reranking (`core.ts`, `hybrid.ts`)
 Searching does not rely on a basic `LIKE '%query%'` query. Refind implements a dual-leg FTS5 architecture:
 1. **Leg 1: Standard FTS5 (`screenshot_search_index`)**:
-   - Queries cleaned OCR text and expanded keyword indexes using prefix wildcard syntax (`token*`) joined with `OR`.
+   - Safe quoted prefix queries joined with `OR`, ranked with `ORDER BY bm25(...)` before `LIMIT 100`.
 2. **Leg 2: Trigram FTS5 (`screenshot_search_trigram`)**:
-   - Matches arbitrary 3-character sequences against raw OCR text, enabling typo-tolerant retrieval and substring matching without requiring exact word boundaries.
+   - Matches arbitrary 3-character sequences against raw OCR text for typo-tolerant retrieval and substring matching without requiring exact word boundaries.
 3. **Query-Conditioned Scorer (`calculateQueryScore`)**:
-   - Retrieved candidates from both legs are dynamically reranked.
-   - Priority 1: Exact or expanded keyword match = **1.0 weight**.
-   - Priority 2: Substring match in raw text = **0.5 weight**.
-   - Final Score:
-     $$\text{Score} = \frac{\sum \text{Matched Token Weights}}{\text{Total Query Tokens}}$$
-   - Results are capped at the top matches for high-speed rendering.
+   - Uses an ASCII fast-path in `canonicalize()`, `Set` lookup over pre-canonicalized keywords, and reuses SQLite `canonical_text`.
+   - Exact or expanded keyword match = **1.0 weight**; substring match in raw text = **0.5 weight**.
+   - Measured on RMX3867 (`4,097` screenshots): **`10 ms` p50 / `93 ms` p95** total search latency (`18.1×` faster p50 vs `181 ms`), **`1 ms` p50** rerank.
+   - Offline regression gate (`scripts/eval-search.mjs`, Node 24 `node:sqlite`): `Hit@1 78.8% → 97.0%`, `Hit@3 81.8% → 100.0%`, `MRR 0.803 → 0.985`, `0` syntax errors.
 
 ---
 
@@ -298,7 +295,8 @@ The home screen transitions smoothly across distinct operational states:
 4. **Recent Activity Feed (RAF)**: When idle, displays the most recently indexed screenshots in a dynamic, aspect-ratio-chunked FlashList grid.
 5. **Active Search**: Real-time 300ms debounced queries. Features a 300ms delayed loading spinner to avoid visual flickering on fast sub-millisecond local queries.
 6. **No-Results State (`NoResultsState`)**: When a query yields no matches, the system extracts high-signal keywords (stripping common English stopwords) and presents them as interactive suggestion chips. If background indexing is active, it contextually displays a `"STILL INDEXING"` banner.
-7. **Discovery Engine Bottom Sheet (`AboutCommunitySheet`)**: Triggered via a micro radial chart in the top header. Features a 180° semicircle `RadialChart` visualizing Search Ready, Pending, and Failed counts, a manual **Rescan** trigger, app version details, and community links.
+7. **Discovery Engine Bottom Sheet (`AboutCommunitySheet`)**: Triggered via the radial chart in the top header. Displays live engine state (`Active` / `Idle` / `Paused`), a 180° semicircle `RadialChart` visualizing Ready, Pending, and Failed counts, a single unified controls row (`Pause`/`Resume` · `Rescan` · `Alerts`, plus conditional `Retry N failed`), and version/community links.
+8. **Decoupled Prompts & Toasts**: Onboarding (`OnboardingScreen`) and media permission (`GrantPermissionScreen`) are decoupled from notification permission (`NotificationPromptDialog` triggers only on `HomeScreen`). Milestone feedback uses top-placed **HeroUI Native** `useToast()` respecting safe-area insets.
 
 ### 5.4 On-Demand Text Extraction & Crop Scanner (`viewer.tsx`)
 Opening any screenshot launches a full-screen, hardware-accelerated viewer with gesture physics:
@@ -350,16 +348,17 @@ Android aggressively kills background processes to conserve battery. Refind impl
 Refind operates under a **Zero-Trust Privacy Architecture**. It adheres to the principle that a user's screenshots contain their most sensitive personal, financial, and private data.
 
 ### 7.1 Data Protection Boundary
-* **No Network Socket Calls**: The app does not initiate HTTP/WebSocket requests for core features. All network-related utilities (e.g., opening the GitHub repository) strictly use `expo-web-browser` to launch the user’s default browser externally.
+* **Zero Network Permissions in Release**: `plugins/withHardenedPrivacy.js` strips `INTERNET`, `ACCESS_NETWORK_STATE`, `SYSTEM_ALERT_WINDOW`, and biometric permissions in release builds (`19 → 14` manifest permissions), removes Google DataTransport services/receivers, and disables the encrypted Google Dependency Info block (`0x504B4453`). Verified `0 bytes` network traffic via Android `netstats`. External links strictly open in the user’s default browser via `expo-web-browser`.
 * **Isolated Database Sandbox**: Extracted OCR text, bounding boxes, and search tokens are stored strictly inside the application-private SQLite database path:
   `/data/user/0/com.tanay22.refind/databases/`
-* **Zero Telemetry**: No analytics SDKs, advertising IDs, or crash reporting services are compiled into the production binary.
+* **Zero Telemetry**: No analytics SDKs, advertising IDs, or crash reporting services are compiled into the production binary. Local benchmark collection (`localMetrics.ts`) is strictly beta-flagged and writes only on-device.
 
 ### 7.2 Permission Audit Matrix
 
 | Android Permission | API Tier | Technical Necessity |
 |---|---|---|
 | `READ_MEDIA_IMAGES` | API 33+ | Read screenshot files from Android MediaStore. |
+| `READ_MEDIA_VISUAL_USER_SELECTED` | API 34+ | Handle Android 14+ partial photo selection gracefully and prompt for full access. |
 | `READ_EXTERNAL_STORAGE` | API 26-32 | Legacy access to read screenshot files on older Android versions. |
 | `ACCESS_MEDIA_LOCATION` | API 29+ | Read chronological creation timestamps for accurate result ordering. |
 | `FOREGROUND_SERVICE` | API 28+ | Prevent the OS from terminating OCR workers during indexing. |
@@ -371,15 +370,25 @@ Refind operates under a **Zero-Trust Privacy Architecture**. It adheres to the p
 ## 8. Distribution, Tooling & Automation
 
 ### 8.1 Automated Release Flow
-Refind utilizes Google's **Release Please** combined with **Conventional Commits**:
+Refind utilizes Google's **Release Please** combined with **Conventional Commits** and `tanay-787/android-toolchain@main`:
 1. Merges to `master` analyze conventional commit prefixes (`feat:`, `fix:`, `perf:`).
 2. Release Please maintains a release PR updating `CHANGELOG.md`, `package.json`, and `app.json`.
-3. Merging the release PR generates a git tag (e.g., `refind-v1.9.2`) and triggers the GitHub Actions build workflow.
+3. Merging the release PR generates a git tag (e.g., `refind-v1.11.0`) and runs [release-please.yml](.github/workflows/release-please.yml):
+   - Clean prebuild (`expo prebuild --platform android --clean --no-install`) applies `withHardenedPrivacy.js` and `withReleaseSigning.js`.
+   - Decodes the release keystore from `ANDROID_KEYSTORE_*` GitHub Secrets (deleted in `if: always()`).
+   - Compiles a single signed **`arm64-v8a` release APK (`~58 MB`)** with R8 minification & resource shrinking and uploads it to the GitHub Release.
 
 ### 8.2 Distribution Channels
-* **GitHub Releases**: Direct download of unsigned/signed production APKs (`pnpm compile:apk --release`).
-* **Obtainium**: Native integration with Obtainium via deep-link schema. Allows open-source users to receive automated, background app update notifications directly from the GitHub repository release feed without Google Play Services.
+* **GitHub Releases**: Direct download of the signed `arm64-v8a` release APK (`refind-vX.Y.Z.apk`).
+* **Obtainium**: Native integration with Obtainium via deep-link schema for automated background update checks via the GitHub Releases API.
 * **Side-by-Side Debugging**: The CI build workflow features an on-demand debug configuration (`build-debug.yml`) that appends a `.debug` package suffix, allowing developer builds to be installed alongside production releases on the same physical device.
+
+### 8.3 Verified On-Device Benchmarks
+Full before/after scorecard measured on a Realme RMX3867 (Android 14, ~8 GB RAM, `4,097` real screenshots) is maintained in [`.docs/BENCHMARKS.md`](.docs/BENCHMARKS.md). Highlights:
+* **APK**: `68.47 → 58.12 MB` (`-15.1%`); compressed DEX `16.54 → 6.74 MB` (`-59.2%`).
+* **Memory (`TOTAL PSS`)**: `1,089 → 401.6 MB` (`-63.1%`).
+* **Throughput**: `617.2 ms` mean end-to-end (`1.62` screenshots/sec), `0 / 12,291` stage failures.
+* **Search**: `10 ms` p50 / `93 ms` p95 (`18.1×` faster p50 vs `181 ms`), `1 ms` p50 rerank.
 
 ---
 
