@@ -5,9 +5,7 @@
  *   pressure and native resource contention (best for ML Kit).
  */
 import notifee, { EventType } from 'react-native-notify-kit';
-import * as BackgroundTask from 'expo-background-task';
-import * as TaskManager from 'expo-task-manager';
-import { runNextStageExecution, runNextJobToCompletion, getJobQueueStats } from './05-runner';
+import { runNextJobToCompletion, getJobQueueStats } from './05-runner';
 import { recoveryExpiredLeases } from './03-executor';
 import { 
   startSyncForegroundService, 
@@ -21,8 +19,6 @@ import {
   NOTIFICATION_ACTION_RESUME,
 } from '../notifications/notifications';
 import { engineControl } from './engine-control';
-
-const JOB_JOURNAL_TASK_NAME = 'JOB_JOURNAL_RUNNER_TASK';
 
 export interface ProcessProgressCallback {
   (current: number, total: number): void;
@@ -150,40 +146,6 @@ export async function runForegroundProcessing(
   }
 }
 
-/**
- * Standard background pass for short-lived OS invocations.
- */
-async function processOnce() {
-  if (engineControl.isPaused()) {
-    console.log('[backgroundTasks] Engine is paused, skipping background pass.');
-    return 0;
-  }
-
-  let processed = 0;
-  const MAX_EXECUTION_TIME_MS = 24 * 1000; 
-  const startTime = Date.now();
-
-  await recoveryExpiredLeases();
-
-  while (true) {
-    const elapsedMs = Date.now() - startTime;
-    if (elapsedMs >= MAX_EXECUTION_TIME_MS) {
-      console.log(`[backgroundTasks] Time budget exhausted (${elapsedMs}ms). Processed ${processed} items safely.`);
-      break;
-    }
-
-    const didWork = await runNextStageExecution();
-    if (!didWork) {
-      console.log(`[backgroundTasks] Queue empty! Processed ${processed} items in ${elapsedMs}ms.`);
-      break;
-    }
-    
-    processed++;
-  }
-
-  return processed;
-}
-
 // Mirror pure engineControl pause/resume transitions into the Android notification
 // (notifications are an optional observer — core engine never imports them).
 try {
@@ -260,53 +222,6 @@ try {
   console.warn('[backgroundTasks] Failed to register foreground event handler:', err);
 }
 
-// Background task definition for periodic sync
-try {
-  TaskManager.defineTask(JOB_JOURNAL_TASK_NAME, async () => {
-    try {
-      console.log('[backgroundTasks] Starting background processing cycle...');
-      const count = await processOnce(); 
-      console.log(`[backgroundTasks] Background cycle finished. Processed ${count} tasks.`);
-      return BackgroundTask.BackgroundTaskResult.Success;
-    } catch (err) {
-      console.error('JobJournal background task failed:', err);
-      return BackgroundTask.BackgroundTaskResult.Failed;
-    }
-  });
-} catch (err) {
-  console.warn('Failed to define JobJournal background task:', err);
-}
-
-export async function registerJobJournalBackgroundTask() {
-  // defineTask is handled at top level.
-}
-
-export async function scheduleJobJournalBackgroundTask(minimumIntervalMinutes = 15) {
-  try {
-    const isRegistered = await TaskManager.isTaskRegisteredAsync(JOB_JOURNAL_TASK_NAME);
-    if (!isRegistered) {
-      await BackgroundTask.registerTaskAsync(JOB_JOURNAL_TASK_NAME, {
-        minimumInterval: minimumIntervalMinutes,
-      });
-    }
-  } catch (err) {
-    console.error('Failed to schedule JobJournal background task:', err);
-  }
-}
-
-export async function unregisterJobJournalBackgroundTask() {
-  try {
-    const isRegistered = await TaskManager.isTaskRegisteredAsync(JOB_JOURNAL_TASK_NAME);
-    if (isRegistered) {
-      await BackgroundTask.unregisterTaskAsync(JOB_JOURNAL_TASK_NAME);
-    }
-  } catch (err) {
-    console.warn('Failed to unregister JobJournal background task:', err);
-  }
-}
-
 export async function processJobJournalNow(iterations = 128) {
   return await runForegroundProcessing(iterations);
 }
-
-export { JOB_JOURNAL_TASK_NAME };

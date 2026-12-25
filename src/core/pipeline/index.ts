@@ -14,9 +14,6 @@ export {
   getExecutorStats, getJobQueueStats, runNextStageExecution, runNextJobToCompletion
 } from './05-runner';
 export {
-  registerJobJournalBackgroundTask,
-  scheduleJobJournalBackgroundTask,
-  unregisterJobJournalBackgroundTask,
   processUntilEmpty,
   runForegroundProcessing,
   processJobJournalNow,

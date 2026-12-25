@@ -3,11 +3,7 @@ import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { usePermissionContext } from '@/providers/PermissionProvider';
 import * as SecureStore from 'expo-secure-store';
-import { 
-  initializeJobJournalDatabase, 
-  registerJobJournalBackgroundTask, 
-  scheduleJobJournalBackgroundTask 
-} from '@/core/pipeline';
+import { initializeJobJournalDatabase } from '@/core/pipeline';
 import { useThemeColors } from '@/theme';
 
 export default function IndexScreen() {
@@ -26,9 +22,6 @@ export default function IndexScreen() {
         const hasSeenOnboarding = await SecureStore.getItemAsync('has_seen_onboarding');
 
         if (hasMediaPermission) {
-          // If permission is already granted, set up background tasks and go to home
-          await registerJobJournalBackgroundTask();
-          await scheduleJobJournalBackgroundTask();
           router.replace('/home');
         } else if (hasSeenOnboarding === 'true') {
           // If onboarding is done but no permission, go to home to show the EmptyState prompt

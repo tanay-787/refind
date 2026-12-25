@@ -19,10 +19,6 @@ import { usePermissionContext } from '@/providers/PermissionProvider';
 import { openGitHubIssueReport } from '@/core/utils/issueReport';
 import { useThemeColors } from '@/theme';
 import {
-  registerJobJournalBackgroundTask,
-  scheduleJobJournalBackgroundTask
-} from '@/core/pipeline';
-import {
   Header,
   SearchBar,
   ResultsList,
@@ -139,8 +135,6 @@ export default function HomeScreen() {
   const handleGrantPermission = async () => {
     const { media } = await requestPermissions();
     if (media === 'granted') {
-      await registerJobJournalBackgroundTask();
-      await scheduleJobJournalBackgroundTask();
       sync();
     } else if (media === 'denied') {
       toast.show({
