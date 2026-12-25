@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.12.1](https://github.com/tanay-787/refind/compare/refind-v1.12.0...refind-v1.12.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **ci:** strip whitespace before decoding keystore base64 ([717ad80](https://github.com/tanay-787/refind/commit/717ad800fdcc9af958f3ac0ef111216b28e6900a))
+* **notifications:** show live indexed count in title ([4393e45](https://github.com/tanay-787/refind/commit/4393e45e1ef9a27dc45f0e017780fff13ecf15dd))
+* **ui:** remove overflow hint from home status line ([f4386af](https://github.com/tanay-787/refind/commit/f4386af4756f3cd1edee5a3b87e69b1c06627fa5))
+
 ## [1.12.0](https://github.com/tanay-787/refind/compare/refind-v1.11.0...refind-v1.12.0) (2026-12-25)
 
 
