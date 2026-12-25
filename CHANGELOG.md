@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.11.0](https://github.com/tanay-787/refind/compare/refind-v1.10.0...refind-v1.11.0) (2026-12-24)
+
+
+### Features
+
+* **metrics:** add beta-gated local metrics and export ([4df9ee7](https://github.com/tanay-787/refind/commit/4df9ee789a90c7cb79941e5b9811088c5804c7bb))
+* **ui:** use heroui toast and fix edge-to-edge insets ([453c757](https://github.com/tanay-787/refind/commit/453c757e296638dbd7f82296e48b473069e3b518))
+
+
+### Bug Fixes
+
+* **onboarding:** decouple photo and notification prompts ([7b7b7f7](https://github.com/tanay-787/refind/commit/7b7b7f7762b87db15942ea31485f588c6ba2f4a9))
+* **privacy:** strip network perms, datatransport, and dep info ([9e2dbee](https://github.com/tanay-787/refind/commit/9e2dbeea9bf6489957508797bc62eab9bb8c7218))
+
+
+### Performance Improvements
+
+* **jobjournal:** drop keywords stage, batch fts writes ([7f5646d](https://github.com/tanay-787/refind/commit/7f5646d550a2e350e5786d14313a9dfd8293a4f2))
+* **ocr:** drop devanagari, reuse client, tile in native ([5e5e085](https://github.com/tanay-787/refind/commit/5e5e08534450b003929501b2da108588b0b8f7e4))
+* **search:** fix fts5 queries, add bm25, speed rerank ([81d8e05](https://github.com/tanay-787/refind/commit/81d8e05968468ff68c818c12131abde239ad6e24))
+
 ## [1.10.0](https://github.com/tanay-787/refind/compare/refind-v1.9.2...refind-v1.10.0) (2026-11-15)
 
 
