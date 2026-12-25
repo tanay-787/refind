@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 import { useThemeColors } from '@/theme';
-import { useJobJournalStore } from '@/hooks';
+import { useEngineStore } from '@/stores/useEngineStore';
 
 export interface LiveStatusTextProps {
   onPress?: () => void;
@@ -9,11 +9,11 @@ export interface LiveStatusTextProps {
 
 export function LiveStatusText({ onPress }: LiveStatusTextProps) {
   const colors = useThemeColors();
-  const phase = useJobJournalStore((state) => state.phase);
-  const hasCompletedInitialIntake = useJobJournalStore((state) => state.hasCompletedInitialIntake);
-  const isProcessing = useJobJournalStore((state) => state.isProcessing);
-  const isPaused = useJobJournalStore((state) => state.isPaused);
-  const counts = useJobJournalStore((state) => state.counts);
+  const phase = useEngineStore((state) => state.phase);
+  const hasCompletedInitialIntake = useEngineStore((state) => state.hasCompletedInitialIntake);
+  const isProcessing = useEngineStore((state) => state.isProcessing);
+  const isPaused = useEngineStore((state) => state.isPaused);
+  const counts = useEngineStore((state) => state.counts);
 
   if (!hasCompletedInitialIntake && (phase === 'source' || phase === 'intake')) {
     return (

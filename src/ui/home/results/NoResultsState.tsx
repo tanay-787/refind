@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Chip } from 'heroui-native';
 import { useThemeColors } from '@/theme';
-import { useJobJournalStore } from '@/hooks';
+import { useEngineStore } from '@/stores/useEngineStore';
 import { count } from 'drizzle-orm';
 import { jobJournalJobs } from '@/core/db/drizzle-schema';
 
@@ -31,7 +31,7 @@ interface NoResultsStateProps {
 
 export const NoResultsState = React.memo(({ query, onSuggestionTap }: NoResultsStateProps) => {
   const colors = useThemeColors();
-  const db = useJobJournalStore(state => state.db);
+  const db = useEngineStore(state => state.db);
   const [pendingCount, setPendingCount] = useState(0);
 
   useEffect(() => {

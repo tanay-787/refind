@@ -2,7 +2,7 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { PressableFeedback } from 'heroui-native';
 import { useThemeColors } from '@/theme';
-import { useDiscoveryEngineStats } from '@/hooks';
+import { useEngineStats } from '@/hooks';
 import { RadialChart } from '@/ui/charts/radial-chart';
 
 export interface EngineStatusTriggerProps {
@@ -11,7 +11,7 @@ export interface EngineStatusTriggerProps {
 
 export const EngineStatusTrigger = React.memo(({ onPress }: EngineStatusTriggerProps) => {
   const colors = useThemeColors();
-  const { chartData } = useDiscoveryEngineStats();
+  const { chartData } = useEngineStats();
   const trackColor = (colors as any).surfaceContainerHighest ?? colors.surfaceVariant;
 
   return (

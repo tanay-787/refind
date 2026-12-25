@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useJobJournalStore } from './useJobJournalStore';
+import { useEngineStore } from '@/stores/useEngineStore';
 
 export interface DiscoveryEngineStats {
   completedCount: number;
@@ -16,11 +16,11 @@ export interface DiscoveryEngineStats {
 }
 
 /**
- * Pure derived selector over the single useJobJournalStore adapter.
+ * Pure derived selector over the single useEngineStore adapter.
  * Zero SQLite polling, zero duplicate live queries.
  */
-export function useDiscoveryEngineStats(): DiscoveryEngineStats {
-  const counts = useJobJournalStore((state) => state.counts);
+export function useEngineStats(): DiscoveryEngineStats {
+  const counts = useEngineStore((state) => state.counts);
 
   const completedCount = counts.completed;
   const pendingCount = counts.pending;

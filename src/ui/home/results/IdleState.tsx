@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { useJobJournalStore } from '@/hooks';
+import { useEngineStore } from '@/stores/useEngineStore';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { count, eq, desc } from 'drizzle-orm';
 import { jobJournalJobs, metadataStageResults } from '@/core/db/drizzle-schema';
@@ -63,7 +63,7 @@ interface LiveDashboardProps {
  * Reactive dashboard mounted ONLY during execution and idle phases after intake has completed.
  */
 function LiveDashboard({ db, recentItems, itemSize, spacing, columnCount }: LiveDashboardProps) {
-  const storeIsProcessing = useJobJournalStore(state => state.isProcessing);
+  const storeIsProcessing = useEngineStore(state => state.isProcessing);
   const colors = useThemeColors();
   
   const [showCelebration, setShowCelebration] = useState(false);
@@ -294,9 +294,9 @@ function LiveDashboard({ db, recentItems, itemSize, spacing, columnCount }: Live
 }
 
 export function IdleDashboard({ recentItems, itemSize, spacing, columnCount }: IdleDashboardProps) {
-  const db = useJobJournalStore(state => state.db);
-  const phase = useJobJournalStore(state => state.phase);
-  const hasCompletedInitialIntake = useJobJournalStore(state => state.hasCompletedInitialIntake);
+  const db = useEngineStore(state => state.db);
+  const phase = useEngineStore(state => state.phase);
+  const hasCompletedInitialIntake = useEngineStore(state => state.hasCompletedInitialIntake);
 
   // During discovery and initial bulk ingest on fresh install, render DiscoveryView with ZERO LiveQueries
   if (!hasCompletedInitialIntake && (phase === 'source' || phase === 'intake')) {

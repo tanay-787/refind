@@ -69,7 +69,7 @@ function nextToast(text: string): MilestoneToast {
   return { id: toastCounter, text };
 }
 
-export const useJobJournalStore = create<JobJournalState>((set, get) => ({
+export const useEngineStore = create<JobJournalState>((set, get) => ({
   phase: 'idle',
   hasCompletedInitialIntake: false,
   isSyncing: false,
@@ -97,7 +97,7 @@ export const useJobJournalStore = create<JobJournalState>((set, get) => ({
       set({ counts });
       return counts;
     } catch (err) {
-      console.warn('[JobJournalStore] Failed to refresh counts:', err);
+      console.warn('[EngineStore] Failed to refresh counts:', err);
       return get().counts;
     }
   },
@@ -131,7 +131,7 @@ export const useJobJournalStore = create<JobJournalState>((set, get) => ({
         const countRes = await db.select({ count: count() }).from(jobJournalJobs);
         hasCompletedInitialIntake = (countRes[0]?.count ?? 0) > 0;
       } catch (err) {
-        console.warn('[JobJournalStore] Failed to check initial intake status:', err);
+        console.warn('[EngineStore] Failed to check initial intake status:', err);
       }
       set({ db, hasCompletedInitialIntake });
       await get().refreshCounts();
@@ -144,7 +144,7 @@ export const useJobJournalStore = create<JobJournalState>((set, get) => ({
       if (nextStatus === 'active') {
         // Respect explicit in-app pause; only auto-resume system/stale pauses.
         if (engineControl.isPaused() && !engineControl.isPausedByUser()) {
-          console.log('[JobJournalStore] App active: auto-resuming non-user pause.');
+          console.log('[EngineStore] App active: auto-resuming non-user pause.');
           engineControl.resume();
         }
         if (!engineControl.isPausedByUser()) {
@@ -187,7 +187,7 @@ export const useJobJournalStore = create<JobJournalState>((set, get) => ({
         lastErrorCode: 'IO_ERROR',
         phase: engineLock ? 'execution' : 'idle',
       });
-      console.error('[JobJournalStore] Sync error:', error);
+      console.error('[EngineStore] Sync error:', error);
       return null;
     } finally {
       syncLock = false;
@@ -211,7 +211,7 @@ export const useJobJournalStore = create<JobJournalState>((set, get) => ({
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Retry failed';
       set({ lastError: message, lastErrorCode: 'IO_ERROR' });
-      console.error('[JobJournalStore] Retry error:', error);
+      console.error('[EngineStore] Retry error:', error);
       return 0;
     }
   },

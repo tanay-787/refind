@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
-import { usePermissionContext } from '@/hooks';
+import { usePermissionContext } from '@/providers/PermissionProvider';
 import * as SecureStore from 'expo-secure-store';
 import { 
   initializeJobJournalDatabase, 

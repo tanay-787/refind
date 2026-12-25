@@ -3,7 +3,7 @@ import { Modal, View, Text, Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeColors } from '@/theme';
 import * as SecureStore from 'expo-secure-store';
-import { usePermissionContext } from '@/hooks';
+import { usePermissionContext } from '@/providers/PermissionProvider';
 
 interface NotificationPromptDialogProps {
   visible: boolean;

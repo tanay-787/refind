@@ -7,10 +7,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { HeroUINativeProvider } from 'heroui-native';
 import { ThemedHost } from '@/theme';
-import {
-  PermissionProvider,
-  useJobJournalStore
-} from '@/hooks';
+import { PermissionProvider } from '@/providers/PermissionProvider';
+import { useEngineStore } from '@/stores/useEngineStore';
 import { useFonts, Newsreader_400Regular, Newsreader_600SemiBold } from '@expo-google-fonts/newsreader';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { JetBrainsMono_400Regular, JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
@@ -35,7 +33,7 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
-    useJobJournalStore.getState().init();
+    useEngineStore.getState().init();
     void setupNotificationChannel();
   }, []);
 

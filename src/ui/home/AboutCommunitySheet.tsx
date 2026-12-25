@@ -12,7 +12,9 @@ import {
 } from 'heroui-native';
 
 import { useThemeColors } from '@/theme';
-import { useJobJournalStore, useDiscoveryEngineStats, usePermissionContext } from '@/hooks';
+import { useEngineStats } from '@/hooks';
+import { useEngineStore } from '@/stores/useEngineStore';
+import { usePermissionContext } from '@/providers/PermissionProvider';
 import { IconView } from '@/ui/IconView';
 import { GitHubIcon } from '@/ui/icons';
 import { RadialChart } from '@/ui/charts/radial-chart';
@@ -26,13 +28,13 @@ interface AboutCommunitySheetProps {
 export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutCommunitySheetProps) => {
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
-  const sync = useJobJournalStore(state => state.sync);
-  const isSyncing = useJobJournalStore(state => state.isSyncing);
-  const isPaused = useJobJournalStore(state => state.isPaused);
-  const isProcessing = useJobJournalStore(state => state.isProcessing);
-  const pause = useJobJournalStore(state => state.pause);
-  const resume = useJobJournalStore(state => state.resume);
-  const retryFailed = useJobJournalStore(state => state.retryFailed);
+  const sync = useEngineStore(state => state.sync);
+  const isSyncing = useEngineStore(state => state.isSyncing);
+  const isPaused = useEngineStore(state => state.isPaused);
+  const isProcessing = useEngineStore(state => state.isProcessing);
+  const pause = useEngineStore(state => state.pause);
+  const resume = useEngineStore(state => state.resume);
+  const retryFailed = useEngineStore(state => state.retryFailed);
   const { hasNotificationPermission, checkAndRequestNotificationPermission } = usePermissionContext();
   const [isExporting, setIsExporting] = useState(false);
 
@@ -44,7 +46,7 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
     failedCount,
     readyPercentage,
     chartData,
-  } = useDiscoveryEngineStats();
+  } = useEngineStats();
 
   const handleRescan = useCallback(async () => {
     try {

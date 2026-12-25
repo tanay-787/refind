@@ -13,7 +13,9 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SystemBars } from 'react-native-edge-to-edge';
 
-import { useSearch, useJobJournalStore, usePermissionContext } from '@/hooks';
+import { useSearch } from '@/hooks';
+import { useEngineStore } from '@/stores/useEngineStore';
+import { usePermissionContext } from '@/providers/PermissionProvider';
 import { useThemeColors } from '@/theme';
 import {
   registerJobJournalBackgroundTask,
@@ -53,9 +55,9 @@ export default function HomeScreen() {
     }
   }
 
-  const sync = useJobJournalStore(state => state.sync);
-  const milestoneToast = useJobJournalStore(state => state.milestoneToast);
-  const clearMilestoneToast = useJobJournalStore(state => state.clearMilestoneToast);
+  const sync = useEngineStore(state => state.sync);
+  const milestoneToast = useEngineStore(state => state.milestoneToast);
+  const clearMilestoneToast = useEngineStore(state => state.clearMilestoneToast);
   const { hasMediaPermission, hasNotificationPermission, requestPermissions } = usePermissionContext();
   const insets = useSafeAreaInsets();
   const colors = useThemeColors();
