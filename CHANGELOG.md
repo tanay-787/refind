@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.12.0](https://github.com/tanay-787/refind/compare/refind-v1.11.0...refind-v1.12.0) (2026-12-25)
+
+
+### Features
+
+* **ui:** add github issue report action to error toast ([bd494e6](https://github.com/tanay-787/refind/commit/bd494e6ba3c9d9b6c420c5f11a69617f75392584))
+
+
+### Bug Fixes
+
+* **ui:** surface store errors and clarify permission alerts ([2a4131f](https://github.com/tanay-787/refind/commit/2a4131f46178e794a1e780b666c545a5008dc40c))
+
 ## [1.11.0](https://github.com/tanay-787/refind/compare/refind-v1.10.0...refind-v1.11.0) (2026-12-24)
 
 
