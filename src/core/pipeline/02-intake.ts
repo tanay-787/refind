@@ -19,10 +19,12 @@ export type JobJournalIntakeResult = {
   createdExecutions: number;
 };
 
+/** Stable primary key derived from the MediaStore asset ID. */
 function getJobId(asset: MediaLibrary.Asset) {
   return `job_${asset.id}`;
 }
 
+/** Deterministic metadata hash avoiding expensive file-byte reads at intake. */
 function getImageHash(asset: MediaLibrary.Asset) {
   // To avoid expensive I/O when processing thousands of screenshots, we generate a unique hash
   // using asset metadata. Since asset.id is guaranteed to be unique and stable, this is 100% reliable.
@@ -36,10 +38,12 @@ function getImageHash(asset: MediaLibrary.Asset) {
   return { hash: `meta:${fallbackHash}`, isReliable: true };
 }
 
+/** Deterministic execution ID ensuring idempotent queueing per job and stage. */
 function getStageExecutionId(jobId: string, stage: JobJournalStage) {
   return `${jobId}_${stage}`;
 }
 
+/** Diffs discovered assets against SQLite and batch-inserts new jobs, metadata, and OCR tasks. */
 export async function ingestJobJournalScreenshots(assets: MediaLibrary.Asset[] = []) {
   const nextAssets = assets.length > 0 ? assets : await loadJobJournalScreenshotSource();
   const db = await getDrizzleDb();
@@ -90,6 +94,7 @@ export async function ingestJobJournalScreenshots(assets: MediaLibrary.Asset[] =
     existingExecutionRows.push(...execs);
   }
 
+  // O(1) membership checks against already-ingested jobs, hashes, and executions.
   const existingJobIds = new Set(existingJobRows.map(r => r.id));
   const existingHashes = new Set(existingJobRows.map(r => r.imageHash));
   const existingExecutions = new Set(existingExecutionRows.map(r => r.jobId));
@@ -203,13 +208,12 @@ export async function ingestJobJournalScreenshots(assets: MediaLibrary.Asset[] =
   };
 }
 
+/** Convenience wrapper that discovers screenshots and ingests them in one call. */
 export async function syncJobJournalScreenshots() {
   return ingestJobJournalScreenshots();
 }
 
-/**
- * Keeps the job journal in sync with the live screenshot source.
- */
+/** Watches MediaStore for new screenshots and runs intake on each change. */
 export async function watchJobJournalIntake(
   onChange: (result: JobJournalIntakeResult) => void | Promise<void>,
   onError: (cause: unknown) => void,

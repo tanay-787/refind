@@ -20,26 +20,32 @@ export class EngineController {
   private _currentProgress = { current: 0, total: 0 };
   private _listeners = new Set<EngineListener>();
 
+/** Returns current pause state without subscribing. */
   isPaused(): boolean {
     return this._isPaused;
   }
 
+/** Distinguishes explicit user pauses from system or notification pauses. */
   isPausedByUser(): boolean {
     return this._pausedByUser;
   }
 
+/** True if the user swiped away the paused notification to stop the loop. */
   wasDismissed(): boolean {
     return this._wasDismissed;
   }
 
+/** Updates cached progress mirrored into the notification observer. */
   setProgress(current: number, total: number) {
     this._currentProgress = { current, total };
   }
 
+/** Returns the latest cached progress counts. */
   getProgress() {
     return this._currentProgress;
   }
 
+/** Returns an immutable snapshot of pause, dismissal, and progress state. */
   getSnapshot(): EngineControlSnapshot {
     return {
       isPaused: this._isPaused,
@@ -49,6 +55,7 @@ export class EngineController {
     };
   }
 
+/** Registers a listener invoked on state changes; returns an unsubscribe callback. */
   subscribe(listener: EngineListener): () => void {
     this._listeners.add(listener);
     return () => {
@@ -67,6 +74,7 @@ export class EngineController {
     }
   }
 
+/** Pauses execution by creating a gate Promise awaited between jobs. */
   pause(byUser = false) {
     if (this._isPaused) {
       if (byUser && !this._pausedByUser) {
@@ -85,6 +93,7 @@ export class EngineController {
     console.log('[EngineController] Engine paused at progress:', this._currentProgress, 'byUser:', byUser);
   }
 
+/** Clears pause state and resolves the gate Promise to continue processing. */
   resume() {
     if (!this._isPaused) return;
     this._isPaused = false;
@@ -98,6 +107,7 @@ export class EngineController {
     console.log('[EngineController] Engine resumed.');
   }
 
+/** Resolves the pause gate with `false` so the processing loop exits cleanly. */
   dismiss() {
     if (!this._isPaused) return;
     this._isPaused = false;
@@ -111,6 +121,7 @@ export class EngineController {
     console.log('[EngineController] Paused notification dismissed. Engine stopped.');
   }
 
+/** Suspends the loop while paused; returns `false` if dismissed by the user. */
   async waitForResume(): Promise<boolean> {
     if (!this._isPaused || !this._resumePromise) {
       return true;
@@ -118,6 +129,7 @@ export class EngineController {
     return await this._resumePromise;
   }
 
+/** Clears transient dismissal state and auto-resumes non-user pauses after a run. */
   reset() {
     this._wasDismissed = false;
     if (this._isPaused && !this._pausedByUser) {

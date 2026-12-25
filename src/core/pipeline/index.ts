@@ -1,3 +1,4 @@
+/** Public pipeline API: discovery, intake, durable DAG execution, and controls. */
 export {
   loadJobJournalScreenshotSource,
   watchJobJournalScreenshotSource

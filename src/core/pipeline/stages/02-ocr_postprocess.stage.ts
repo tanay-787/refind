@@ -12,10 +12,7 @@ export interface OcrPostprocessedResult {
   blockCount: number;
 }
 
-/**
- * Calculates the overlap ratio between two frames.
- * Returns (Intersection Area) / (Area of smaller frame).
- */
+/** Returns intersection area divided by the smaller frame's area (0..1). */
 function getOverlapRatio(a: any, b: any): number {
   const x1 = Math.max(a.x, b.x);
   const y1 = Math.max(a.y, b.y);
@@ -31,9 +28,7 @@ function getOverlapRatio(a: any, b: any): number {
   return intersectionArea / Math.min(areaA, areaB);
 }
 
-/**
- * Strips OCR artifacts and serial-like UI noise.
- */
+/** Filters out single-char noise, symbol-heavy artifacts, and long digit serials. */
 function isGibberish(text: string): boolean {
   if (!text) return true;
   const clean = text.trim();
@@ -50,6 +45,7 @@ function isGibberish(text: string): boolean {
   return false;
 }
 
+/** Removes duplicate overlapping blocks (>70%) and sorts into reading order. */
 function deduplicateAndFilterBlocks(blocks: OcrBlock[]): OcrBlock[] {
   const result: OcrBlock[] = [];
   // Favor blocks from later passes (tiles) by processing original list in reverse
@@ -82,6 +78,10 @@ function deduplicateAndFilterBlocks(blocks: OcrBlock[]): OcrBlock[] {
   });
 }
 
+/**
+ * Stage 02: deduplicates blocks, filters OCR noise, detects script language,
+ * and saves both cleaned and canonicalized text to SQLite.
+ */
 export async function runOcrPostprocessStage(job: JobJournalJob): Promise<OcrPostprocessedResult> {
   const ocrResult = await getOcrResult(job.id);
 
@@ -121,6 +121,7 @@ export async function runOcrPostprocessStage(job: JobJournalJob): Promise<OcrPos
 }
 
 
+/** Detects script family via Unicode ranges (zh, ar, hi, or default en). */
 function detectLanguage(text: string): string {
   if (!text || text.length === 0) return 'en';
   const hasChineseChars = /[\u4e00-\u9fff]/.test(text);
@@ -133,6 +134,7 @@ function detectLanguage(text: string): string {
 }
 
 
+/** Reads postprocessed OCR text, blocks, and metadata for a job. */
 export async function getOcrPostprocessed(jobId: string): Promise<OcrPostprocessedResult | null> {
   const db = await getJobJournalDatabase();
 

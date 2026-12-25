@@ -11,6 +11,7 @@ import type { JobJournalStage, JobJournalStageExecution } from './types';
 
 const LEASE_DURATION_MS = 5 * 60 * 1000;
 
+// Hardcoded 3-stage DAG: ocr -> ocr_postprocess -> index_fts.
 const STAGE_DEPENDENCIES: Record<JobJournalStage, JobJournalStage[]> = {
   ocr: [],
   ocr_postprocess: ['ocr'],
@@ -23,13 +24,12 @@ const STAGE_CHILDREN: Record<JobJournalStage, JobJournalStage[]> = {
   index_fts: [],
 };
 
+/** Deterministic execution ID so re-enqueueing the same stage is idempotent. */
 function getExecutionId(jobId: string, stage: JobJournalStage) {
   return `${jobId}_${stage}`;
 }
 
-/**
- * Simple Mutex for serializing database write transactions.
- */
+/** FIFO Promise-chain mutex serializing concurrent SQLite write transactions. */
 class Mutex {
   private promise: Promise<void> = Promise.resolve();
 
@@ -45,6 +45,7 @@ class Mutex {
 
 const writeMutex = new Mutex();
 
+/** Enqueues downstream DAG stages once all parent dependencies are completed. */
 async function enqueueReadyChildren(jobId: string, stage: JobJournalStage, now: Date, client?: any) {
   const db = client ?? (await getDrizzleDb());
   const children = STAGE_CHILDREN[stage];
@@ -100,6 +101,7 @@ async function enqueueReadyChildren(jobId: string, stage: JobJournalStage, now: 
   }
 }
 
+/** Marks the parent job completed when zero stages remain pending, running, or failed. */
 async function markJobCompletedIfTerminal(jobId: string, now: Date, client?: any) {
   const db = client ?? (await getDrizzleDb());
   
@@ -124,9 +126,7 @@ async function markJobCompletedIfTerminal(jobId: string, now: Date, client?: any
   }
 }
 
-/**
- * Claim Next Stage Execution.
- */
+/** Claims the next pending stage atomically with a time-bound lease (DFS order). */
 export async function claimNextStageExecution(): Promise<JobJournalStageExecution | null> {
   const db = await getDrizzleDb();
   let attempts = 0;
@@ -181,11 +181,7 @@ export async function claimNextStageExecution(): Promise<JobJournalStageExecutio
   return null;
 }
 
-/**
- * Claim the next pending stage for a specific job.
- * Much cheaper than claimNextStageExecution() — no global scan, no job status update.
- * Used by stage fusion to drive all stages for one job without re-entering the full ceremony.
- */
+/** Claims the next pending stage for one job during fused execution (skips global scan). */
 export async function claimNextStageForJob(jobId: string): Promise<JobJournalStageExecution | null> {
   const db = await getDrizzleDb();
   const now = new Date();
@@ -226,6 +222,7 @@ export async function claimNextStageForJob(jobId: string): Promise<JobJournalSta
   };
 }
 
+/** Extends the active lease heartbeat so long stages are not reclaimed as stale. */
 export async function renewExecutionLease(
   executionId: string,
   leaseDurationMs: number = LEASE_DURATION_MS,
@@ -244,9 +241,7 @@ export async function renewExecutionLease(
   return result.changes > 0;
 }
 
-/**
- * Completes a stage execution with transaction safety and a write mutex.
- */
+/** Verifies stage output, checkpoints completion, and chains ready DAG children atomically. */
 export async function completeStageExecution(
   executionId: string,
   jobId: string,
@@ -304,6 +299,7 @@ export async function completeStageExecution(
   }
 }
 
+/** Increments attempt count and either re-queues for retry or permanently fails the stage. */
 export async function failStageExecution(
   executionId: string,
   errorMessage: string,
@@ -341,6 +337,7 @@ export async function failStageExecution(
   }
 }
 
+/** Re-queues running stages whose leases expired after a crash or force-kill. */
 export async function recoveryExpiredLeases(): Promise<number> {
   const db = await getDrizzleDb();
   const now = new Date();
@@ -354,6 +351,7 @@ export async function recoveryExpiredLeases(): Promise<number> {
   return result.changes;
 }
 
+/** Resets all failed jobs and stage executions back to pending with zero attempts. */
 export async function resetFailedExecutions(): Promise<number> {
   const db = await getDrizzleDb();
   const now = new Date();
@@ -371,6 +369,7 @@ export async function resetFailedExecutions(): Promise<number> {
   return result.changes;
 }
 
+/** Aggregates stage execution row counts grouped by status. */
 export async function getStageExecutionStats() {
   const db = await getDrizzleDb();
   const rows = await db.select({ status: stageExecutions.status, count: count() })
@@ -387,6 +386,7 @@ export async function getStageExecutionStats() {
   return result;
 }
 
+/** Releases a running stage's lease back to pending during graceful shutdown. */
 export async function revokeExecutionLease(executionId: string): Promise<boolean> {
   const db = await getDrizzleDb();
   const now = new Date();

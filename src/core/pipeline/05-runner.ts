@@ -33,6 +33,7 @@ const STAGE_TIMEOUTS: Record<JobJournalStage, number> = {
   index_fts: 120_000,
 };
 
+/** Rejects with a timeout error if `p` does not settle within `ms`. */
 async function promiseWithTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | null = null;
   return await new Promise<T>((resolve, reject) => {
@@ -50,6 +51,7 @@ async function promiseWithTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 let currentExecutionId: string | null = null;
 let shutdownHandlerInstalled = false;
 
+/** Loads a parent job record by ID from SQLite. */
 async function getJob(jobId: string): Promise<JobJournalJob | null> {
   const db = await getDrizzleDb();
   const row = await db.query.jobJournalJobs.findFirst({
@@ -68,6 +70,7 @@ async function getJob(jobId: string): Promise<JobJournalJob | null> {
   };
 }
 
+/** Returns the logical storage pointer recorded in `stage_checkpoints`. */
 function getCheckpointPointer(jobId: string, stage: JobJournalStage) {
   if (stage === 'index_fts') return `screenshot_search_index:${jobId}`;
   if (stage === 'ocr_postprocess') return `ocr_postprocess_stage_results:${jobId}`;
@@ -75,6 +78,7 @@ function getCheckpointPointer(jobId: string, stage: JobJournalStage) {
   return `metadata_stage_results:${jobId}`;
 }
 
+/** Verifies upstream stage outputs exist before executing the requested stage. */
 async function validateStageInput(jobId: string, stage: JobJournalStage): Promise<string | null> {
   const db = await getDrizzleDb();
 
@@ -109,9 +113,7 @@ async function validateStageInput(jobId: string, stage: JobJournalStage): Promis
   return null;
 }
 
-/**
- * Core execution logic for a claimed stage.
- */
+/** Executes one claimed stage with input checks, lease heartbeat, timeout, and checkpointing. */
 async function runStageExecution(execution: JobJournalStageExecution): Promise<boolean> {
   const job = await getJob(execution.jobId);
 
@@ -233,11 +235,7 @@ async function runStageExecution(execution: JobJournalStageExecution): Promise<b
   return true;
 }
 
-/**
- * Runner orchestrates stage execution.
- * It periodically renews execution leases (heartbeat) and wraps stages
- * in timeouts to ensure system stability.
- */
+/** Claims and executes a single pending stage, revoking its lease on shutdown signals. */
 export async function runNextStageExecution(): Promise<boolean> {
   // NOTE: recoveryExpiredLeases() removed from here — caller is responsible.
   // Previously this ran on every stage (1000x for 200 screenshots). Now runs once at loop start.
@@ -277,6 +275,7 @@ export async function runNextStageExecution(): Promise<boolean> {
   }
 }
 
+/** Claims and runs the next stage without installing process signal handlers. */
 export async function claimAndRunNextExecution(): Promise<boolean> {
   const execution = await claimNextStageExecution();
   if (!execution) return false;
@@ -290,6 +289,7 @@ export async function claimAndRunNextExecution(): Promise<boolean> {
   }
 }
 
+/** Aggregates `stage_executions` counts grouped by lifecycle status. */
 export async function getExecutorStats() {
   const db = await getDrizzleDb();
   const rows = await db.select({ status: stageExecutions.status, count: count() })
@@ -313,6 +313,7 @@ export async function getExecutorStats() {
   return result;
 }
 
+/** Aggregates `job_journal_jobs` counts grouped by lifecycle status. */
 export async function getJobQueueStats() {
   const db = await getDrizzleDb();
   const rows = await db.select({ status: jobJournalJobs.status, count: count() })
@@ -340,12 +341,8 @@ export async function getJobQueueStats() {
 }
 
 /**
- * Stage-fused job execution: claims a job, then drives ALL its stages
- * to completion in a single cycle without re-entering the full
- * claim/recover ceremony for each stage.
- *
- * Overhead reduction: ~8-12 DB ops per stage → 2-3 DB ops per stage.
- * For a 5-stage pipeline, this eliminates ~30 redundant DB round trips per screenshot.
+ * Fused execution: claims one job and runs all remaining stages in sequence
+ * to eliminate redundant global queue scans and lease ceremony per screenshot.
  */
 export async function runNextJobToCompletion(): Promise<boolean> {
   const execution = await claimNextStageExecution();

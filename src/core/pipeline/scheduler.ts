@@ -27,9 +27,8 @@ export interface ProcessProgressCallback {
 let isProcessingActive = false;
 
 /**
- * Pure processing loop with hardware "breathing" pauses.
- * Responsible ONLY for driving stages to completion and emitting progress.
- * Does NOT start or stop the foreground service or notifications.
+ * Sequential processing loop with 200ms yield pauses between batches
+ * so native GC and the JS event loop stay responsive.
  */
 export async function processUntilEmpty(
   maxTotal = Number.POSITIVE_INFINITY,
@@ -83,8 +82,8 @@ export async function processUntilEmpty(
 }
 
 /**
- * Orchestrates foreground processing inside an Android Foreground Service.
- * Manages the FGS lifecycle (start, progress updates, stop) around the processing loop.
+ * Runs the processing loop inside an Android dataSync foreground service,
+ * managing notification start, progress updates, pause mirroring, and cleanup.
  */
 export async function runForegroundProcessing(
   maxTotal = Number.POSITIVE_INFINITY,
@@ -222,6 +221,7 @@ try {
   console.warn('[backgroundTasks] Failed to register foreground event handler:', err);
 }
 
+/** Runs up to `iterations` jobs immediately inside the foreground service runner. */
 export async function processJobJournalNow(iterations = 128) {
   return await runForegroundProcessing(iterations);
 }

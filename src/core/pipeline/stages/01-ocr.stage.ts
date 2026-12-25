@@ -17,6 +17,7 @@ export type { OcrBlock, OcrResult };
 let ocrModule: typeof import('expo-mlkit-ocr') | null = null;
 let isPrewarming = false;
 
+/** Lazily imports the native ML Kit OCR module once and caches it. */
 async function getOcrModule() {
   if (!ocrModule) {
     ocrModule = await import('expo-mlkit-ocr');
@@ -24,10 +25,7 @@ async function getOcrModule() {
   return ocrModule;
 }
 
-/**
- * Pre-warms the ML Kit OCR engine in the background.
- * Resolves the dynamic import and initializes native bindings off the critical path.
- */
+/** Pre-warms native OCR bindings in the background off the startup path. */
 export async function prewarmOcrEngine(): Promise<void> {
   if (ocrModule || isPrewarming) return;
   isPrewarming = true;
@@ -41,6 +39,10 @@ export async function prewarmOcrEngine(): Promise<void> {
   }
 }
 
+/**
+ * Stage 01: extracts text via expo-mlkit-ocr (single pass for portrait,
+ * in-memory tiled scan for landscape) and persists raw results to SQLite.
+ */
 export async function runOcrStage(job: JobJournalJob): Promise<{
   status: 'completed' | 'failed';
   error?: string;
@@ -102,6 +104,7 @@ export async function runOcrStage(job: JobJournalJob): Promise<{
 }
 
 
+/** Reads persisted raw OCR text and parsed blocks for a job. */
 export async function getOcrResult(jobId: string): Promise<OcrResult | null> {
   const db = await getJobJournalDatabase();
 

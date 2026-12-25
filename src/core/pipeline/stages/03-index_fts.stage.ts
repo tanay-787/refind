@@ -2,6 +2,10 @@ import { getJobJournalDatabase } from '../../db/database';
 import { extractKeywords } from '../../search/core';
 import type { JobJournalJob } from '../types';
 
+/**
+ * Stage 03: computes expanded keywords in memory and updates both FTS5 indexes
+ * plus search_readiness inside a single SQLite transaction.
+ */
 export async function runIndexFtsStage(job: JobJournalJob): Promise<{ status: 'completed' | 'failed'; error?: string }> {
   try {
     const db = await getJobJournalDatabase();
