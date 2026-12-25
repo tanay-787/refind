@@ -59,7 +59,7 @@ export function NotificationPromptDialog({ visible, onDismiss }: NotificationPro
           </Text>
 
           <Text style={[styles.message, { color: colors.onSurfaceVariant }]}>
-            Refind processes your screenshots in the background. Would you like to be notified when this happens?
+            Shows live progress and Pause/Resume controls while Refind indexes in the background, and helps keep Android from stopping it.
           </Text>
 
           <View style={styles.actions}>

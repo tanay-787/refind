@@ -54,6 +54,7 @@ export interface JobJournalState {
   retryFailed: () => Promise<number>;
   refreshCounts: () => Promise<EngineCounts>;
   clearMilestoneToast: () => void;
+  clearLastError: () => void;
   init: () => void;
 }
 
@@ -84,6 +85,7 @@ export const useEngineStore = create<JobJournalState>((set, get) => ({
   db: null,
 
   clearMilestoneToast: () => set({ milestoneToast: null }),
+  clearLastError: () => set({ lastError: null, lastErrorCode: null }),
 
   refreshCounts: async () => {
     try {

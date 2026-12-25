@@ -58,6 +58,8 @@ export default function HomeScreen() {
   const sync = useEngineStore(state => state.sync);
   const milestoneToast = useEngineStore(state => state.milestoneToast);
   const clearMilestoneToast = useEngineStore(state => state.clearMilestoneToast);
+  const lastError = useEngineStore(state => state.lastError);
+  const clearLastError = useEngineStore(state => state.clearLastError);
   const { hasMediaPermission, hasNotificationPermission, requestPermissions } = usePermissionContext();
   const insets = useSafeAreaInsets();
   const colors = useThemeColors();
@@ -115,6 +117,15 @@ export default function HomeScreen() {
     clearMilestoneToast();
   }, [milestoneToast, toast, clearMilestoneToast]);
 
+  useEffect(() => {
+    if (!lastError) return;
+    toast.show({
+      variant: 'danger',
+      label: lastError,
+    });
+    clearLastError();
+  }, [lastError, toast, clearLastError]);
+
   const handleGrantPermission = async () => {
     const { media } = await requestPermissions();
     if (media === 'granted') {
@@ -124,7 +135,7 @@ export default function HomeScreen() {
     } else if (media === 'denied') {
       toast.show({
         variant: 'warning',
-        label: 'Refind requires "Allow All" access to search your library',
+        label: 'Allow all photos so Refind can find new screenshots',
       });
     }
   };

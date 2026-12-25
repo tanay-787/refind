@@ -46,7 +46,7 @@ export function SettingsAlertDialog({ visible, onDismiss, onConfirm }: SettingsA
           </Text>
 
           <Text style={[styles.message, { color: colors.onSurfaceVariant }]}>
-            Android hides new screenshots when &quot;Select photos&quot; is chosen. Allow full photo access in Settings so Refind can keep them searchable.
+            Refind needs full photo access in Settings so it can find and index new screenshots. Android doesn&apos;t offer a Screenshots-only option.
           </Text>
 
           <View style={styles.actions}>
