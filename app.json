@@ -28,6 +28,7 @@
     },
     "plugins": [
       "./plugins/withHardenedPrivacy",
+      "./plugins/withReleaseSigning",
       "expo-router",
       [
         "expo-splash-screen",
