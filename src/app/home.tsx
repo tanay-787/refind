@@ -16,6 +16,7 @@ import { SystemBars } from 'react-native-edge-to-edge';
 import { useSearch } from '@/hooks';
 import { useEngineStore } from '@/stores/useEngineStore';
 import { usePermissionContext } from '@/providers/PermissionProvider';
+import { openGitHubIssueReport } from '@/core/utils/issueReport';
 import { useThemeColors } from '@/theme';
 import {
   registerJobJournalBackgroundTask,
@@ -59,6 +60,7 @@ export default function HomeScreen() {
   const milestoneToast = useEngineStore(state => state.milestoneToast);
   const clearMilestoneToast = useEngineStore(state => state.clearMilestoneToast);
   const lastError = useEngineStore(state => state.lastError);
+  const lastErrorCode = useEngineStore(state => state.lastErrorCode);
   const clearLastError = useEngineStore(state => state.clearLastError);
   const { hasMediaPermission, hasNotificationPermission, requestPermissions } = usePermissionContext();
   const insets = useSafeAreaInsets();
@@ -119,12 +121,20 @@ export default function HomeScreen() {
 
   useEffect(() => {
     if (!lastError) return;
+    const message = lastError;
+    const code = lastErrorCode;
     toast.show({
       variant: 'danger',
-      label: lastError,
+      label: message,
+      actionLabel: 'Report',
+      duration: 6000,
+      onActionPress: ({ hide }) => {
+        hide();
+        void openGitHubIssueReport({ message, code });
+      },
     });
     clearLastError();
-  }, [lastError, toast, clearLastError]);
+  }, [lastError, lastErrorCode, toast, clearLastError]);
 
   const handleGrantPermission = async () => {
     const { media } = await requestPermissions();
