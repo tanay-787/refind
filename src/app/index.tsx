@@ -7,7 +7,7 @@ import {
   initializeJobJournalDatabase, 
   registerJobJournalBackgroundTask, 
   scheduleJobJournalBackgroundTask 
-} from '@/core/jobjournal';
+} from '@/core/pipeline';
 import { useThemeColors } from '@/theme';
 
 export default function IndexScreen() {

@@ -19,8 +19,8 @@ import {
   NOTIFICATION_ID,
   NOTIFICATION_ACTION_PAUSE,
   NOTIFICATION_ACTION_RESUME,
-} from './utils/notifications';
-import { engineControl } from './utils/engine-control';
+} from '../notifications/notifications';
+import { engineControl } from './engine-control';
 
 const JOB_JOURNAL_TASK_NAME = 'JOB_JOURNAL_RUNNER_TASK';
 

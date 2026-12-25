@@ -18,7 +18,7 @@ import { useThemeColors } from '@/theme';
 import {
   registerJobJournalBackgroundTask,
   scheduleJobJournalBackgroundTask
-} from '@/core/jobjournal';
+} from '@/core/pipeline';
 import {
   Header,
   SearchBar,

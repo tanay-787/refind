@@ -4,7 +4,7 @@ import * as MediaLibrary from 'expo-media-library';
 import { sql } from 'drizzle-orm';
 
 import { useJobJournalStore } from './useJobJournalStore';
-import { getDrizzleDb } from '@/core/jobjournal/storage/database';
+import { getDrizzleDb } from '@/core/db/database';
 
 export type JobJournalLibraryItem = {
   id: string;

@@ -2,7 +2,7 @@ import React, { memo, forwardRef } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { useThemeColors } from '@/theme';
-import type { SearchResult } from '@/core/jobjournal/search/hybrid';
+import type { SearchResult } from '@/core/search/hybrid';
 
 interface ResultItemProps {
   item: SearchResult;

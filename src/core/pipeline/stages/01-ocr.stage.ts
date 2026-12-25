@@ -4,7 +4,7 @@
  *   If the image is Landscape, runs an in-memory "Tiled Deep Scan" inside the
  *   Kotlin native module (single bitmap decode, zero temp JPEG disk I/O).
  */
-import { getJobJournalDatabase, getMetadata } from '../storage/database';
+import { getJobJournalDatabase, getMetadata } from '../../db/database';
 import type { JobJournalJob } from '../types';
 
 import type { OcrBlock, OcrResult } from 'expo-mlkit-ocr';

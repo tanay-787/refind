@@ -5,7 +5,7 @@ import {
   buildTrigramQuery,
   calculateQueryScore,
   extractKeywords,
-} from '../src/core/jobjournal/search/core.ts';
+} from '../src/core/search/core.ts';
 
 /**
  * Offline retrieval evaluation harness for Refind's real SQLite FTS5 + trigram search.

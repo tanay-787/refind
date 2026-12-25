@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { getDrizzleDb } from '../storage/database';
+import { getDrizzleDb } from '../db/database';
 import { buildFtsQuery, buildTrigramQuery, calculateQueryScore } from './core';
 import { IS_BETA_BUILD, recordSearchMetric } from '@/core/metrics/localMetrics';
 

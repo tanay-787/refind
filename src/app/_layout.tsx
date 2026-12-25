@@ -16,7 +16,7 @@ import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-goog
 import { JetBrainsMono_400Regular, JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
 import * as SplashScreen from 'expo-splash-screen';
 import { Image } from 'expo-image';
-import { setupNotificationChannel } from '@/core/jobjournal/utils/notifications';
+import { setupNotificationChannel } from '@/core/notifications/notifications';
 
 SplashScreen.preventAutoHideAsync();
 

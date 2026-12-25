@@ -3,7 +3,7 @@ import { View, Text } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { ResultItem } from './ResultItem';
 import { Link } from 'expo-router';
-import type { SearchResult } from '@/core/jobjournal/search/hybrid';
+import type { SearchResult } from '@/core/search/hybrid';
 import { useThemeColors } from '@/theme';
 
 type GridRow = 

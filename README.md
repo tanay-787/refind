@@ -97,7 +97,7 @@ Android MediaStore (Screenshots)
 
 Full methodology and before → after scorecard: [`.docs/BENCHMARKS.md`](.docs/BENCHMARKS.md).
 
-For in-depth details on the pipeline DAG, see [`MODULE_STRUCTURE.md`](src/core/jobjournal/MODULE_STRUCTURE.md) and the [`.docs/`](.docs/) directory.
+For in-depth details on the pipeline DAG, see [`MODULE_STRUCTURE.md`](src/core/pipeline/MODULE_STRUCTURE.md) and the [`.docs/`](.docs/) directory.
 
 ---
 

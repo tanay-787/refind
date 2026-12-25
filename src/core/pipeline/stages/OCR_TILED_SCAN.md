@@ -1,6 +1,6 @@
 # OCR Stage: Tiled Deep Scan Strategy
 
-This document explains the "Tiled Deep Scan" implementation used in the OCR stage (`02-ocr.stage.ts`) to handle **Maximalist UIs**, **Game UIs**, and **Dense Dashboards**.
+This document explains the "Tiled Deep Scan" implementation used in the OCR stage (`01-ocr.stage.ts`) to handle **Maximalist UIs**, **Game UIs**, and **Dense Dashboards**.
 
 ## The Problem
 Standard OCR engines (like ML Kit) often fail on complex mobile screenshots for three reasons:
@@ -56,4 +56,4 @@ This ensures that the bounding boxes stored in the database correctly map back t
 ## Merging & Deduplication
 1. **Text**: Tile text is appended to the global text.
 2. **Blocks**: All blocks from all passes are stored in the `ocr_stage_results` table.
-3. **Post-Processing**: The next stage (`03-ocr_postprocess.stage.ts`) handles deduplication, cleaning up text overlaps, and refining the final searchable content.
+3. **Post-Processing**: The next stage (`ocr_postprocess.stage.ts`) handles deduplication, cleaning up text overlaps, and refining the final searchable content.

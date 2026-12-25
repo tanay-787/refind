@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { hybridSearch, getRecentItems, type SearchResult } from '@/core/jobjournal/search/hybrid';
+import { hybridSearch, getRecentItems, type SearchResult } from '@/core/search/hybrid';
 
 interface SearchState {
   results: SearchResult[];

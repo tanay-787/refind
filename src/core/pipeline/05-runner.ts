@@ -12,19 +12,19 @@ import {
   renewExecutionLease,
   revokeExecutionLease,
 } from './03-executor';
-import { getDrizzleDb } from './storage/database';
-import { 
-  jobJournalJobs, 
-  metadataStageResults, 
-  ocrStageResults, 
+import { getDrizzleDb } from '../db/database';
+import {
+  jobJournalJobs,
+  metadataStageResults,
+  ocrStageResults,
   ocrPostprocessStageResults,
   stageExecutions
-} from './storage/drizzle-schema';
+} from '../db/drizzle-schema';
 import type { JobJournalJob, JobJournalStage, JobJournalStageExecution } from './types';
 
-import { runOcrStage } from './stages/02-ocr.stage';
-import { runOcrPostprocessStage } from './stages/03-ocr_postprocess.stage';
-import { runIndexFtsStage } from './stages/06-index_fts.stage';
+import { runOcrStage } from './stages/01-ocr.stage';
+import { runOcrPostprocessStage } from './stages/02-ocr_postprocess.stage';
+import { runIndexFtsStage } from './stages/03-index_fts.stage';
 import { IS_BETA_BUILD, classifyErrorCode, recordStageMetric } from '@/core/metrics/localMetrics';
 
 const STAGE_TIMEOUTS: Record<JobJournalStage, number> = {
@@ -114,7 +114,7 @@ async function validateStageInput(jobId: string, stage: JobJournalStage): Promis
  */
 async function runStageExecution(execution: JobJournalStageExecution): Promise<boolean> {
   const job = await getJob(execution.jobId);
-  
+
   if (!job) {
     console.error(`[runner] Job not found: ${execution.jobId}`);
     await failStageExecution(execution.id, `Job not found: ${execution.jobId}`);
@@ -149,9 +149,9 @@ async function runStageExecution(execution: JobJournalStageExecution): Promise<b
       void renewExecutionLease(execution.id);
     }, 60_000);
     const timeoutMs = STAGE_TIMEOUTS[execution.stage];
-    
+
     console.log(`[runner] Running stage: ${execution.stage} (timeout: ${timeoutMs}ms)`);
-    
+
     switch (execution.stage as JobJournalStage) {
       case 'ocr': {
         try {
@@ -235,13 +235,13 @@ async function runStageExecution(execution: JobJournalStageExecution): Promise<b
 
 /**
  * Runner orchestrates stage execution.
- * It periodically renews execution leases (heartbeat) and wraps stages 
+ * It periodically renews execution leases (heartbeat) and wraps stages
  * in timeouts to ensure system stability.
  */
 export async function runNextStageExecution(): Promise<boolean> {
   // NOTE: recoveryExpiredLeases() removed from here — caller is responsible.
   // Previously this ran on every stage (1000x for 200 screenshots). Now runs once at loop start.
-  
+
   const execution = await claimNextStageExecution();
   if (!execution) return false;
 
@@ -280,7 +280,7 @@ export async function runNextStageExecution(): Promise<boolean> {
 export async function claimAndRunNextExecution(): Promise<boolean> {
   const execution = await claimNextStageExecution();
   if (!execution) return false;
-  
+
   try {
     await runStageExecution(execution);
     return true;

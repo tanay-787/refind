@@ -4,7 +4,7 @@ import { Chip } from 'heroui-native';
 import { useThemeColors } from '@/theme';
 import { useJobJournalStore } from '@/hooks';
 import { count } from 'drizzle-orm';
-import { jobJournalJobs } from '@/core/jobjournal/storage/drizzle-schema';
+import { jobJournalJobs } from '@/core/db/drizzle-schema';
 
 // Common English stopwords that add no search value
 const STOPWORDS = new Set([

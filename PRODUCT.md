@@ -191,7 +191,7 @@ Every screenshot constitutes an isolated, durable workflow governed by strict ex
 2. **Lease Management (`03-executor.ts`)**: Workers acquire time-bound leases (`leaseUntil`). If a worker dies mid-execution, the lease expires and the stage is safely reclaimed on the next startup via `recoveryExpiredLeases()`.
 3. **Hardware "Breathing" Pauses**: During continuous bulk processing, the execution runner introduces a 200ms throttle every 25 completed jobs. This gives the Android garbage collector and the JavaScript event loop time to clear native bitmaps, avoiding Out-Of-Memory (OOM) faults.
 
-### 4.3 Native OCR & The "Tiled Deep Scan" Strategy (`02-ocr.stage.ts`, `modules/expo-mlkit-ocr`)
+### 4.3 Native OCR & The "Tiled Deep Scan" Strategy (`01-ocr.stage.ts`, `modules/expo-mlkit-ocr`)
 Standard mobile OCR engines routinely miss small text inside high-density UI screenshots (such as landscape dashboards, dense order forms, or games). Refind solves this with an adaptive scanning architecture implemented natively in Kotlin:
 * **Portrait / Square Images**: Executes a single, fast global OCR pass using a reused singleton `TextRecognizer`.
 * **Landscape Images (In-Memory Tiled Deep Scan)**:
@@ -203,7 +203,7 @@ Standard mobile OCR engines routinely miss small text inside high-density UI scr
      $$Width_{global} = \frac{Width_{local}}{Scale}, \quad Height_{global} = \frac{Height_{local}}{Scale}$$
 * **Engine Prewarming**: When the app initializes, `prewarmOcrEngine()` asynchronously loads the native OCR library off the main UI thread so that the first user interaction experiences zero latency.
 
-### 4.4 Text Post-Processing & Canonicalization (`03-ocr_postprocess.stage.ts`)
+### 4.4 Text Post-Processing & Canonicalization (`02-ocr_postprocess.stage.ts`)
 Raw OCR outputs contain visual noise, duplicate blocks from tiling, and character substitutions. The post-processing stage applies four filters:
 1. **Spatial Deduplication**: If two detected bounding boxes overlap by more than 70% ($\frac{\text{Intersection Area}}{\min(\text{Area}_A, \text{Area}_B)} > 0.7$), the system retains the higher-resolution tile block and discards the duplicate.
 2. **Gibberish Filtering**: Blocks with extreme symbol ratios (>40% non-alphanumeric) or coordinate/serial strings (>70% digits with length > 6) are discarded.
@@ -212,7 +212,7 @@ Raw OCR outputs contain visual noise, duplicate blocks from tiling, and characte
    - Decomposes accents via Unicode `NFKD`.
    - Maps visually ambiguous glyphs: `0/O` $\rightarrow$ `o`, `1/l/L/i/I/\|` $\rightarrow$ `i`, `s/S/5` $\rightarrow$ `s`, `z/Z/2` $\rightarrow$ `z`.
 
-### 4.5 In-Memory Token Expansion & FTS5 Writes (`06-index_fts.stage.ts`)
+### 4.5 In-Memory Token Expansion & FTS5 Writes (`03-index_fts.stage.ts`)
 Previously a standalone stage (`05-keywords.stage.ts`), token expansion now runs entirely in memory during `index_fts` to eliminate redundant SQLite writes (`452,248` rows removed):
 * Splits tokens on casing transitions and non-alphanumeric boundaries (e.g., `"ARGxInfyy"` generates `"ARGx"`, `"Infyy"`, `"Infy"`, and `"ARG"`).
 * Generates prefixes and suffixes for long tokens ($>6$ characters).

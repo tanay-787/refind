@@ -1,6 +1,6 @@
-import { getOcrResult, type OcrBlock } from './02-ocr.stage';
-import { getJobJournalDatabase } from '../storage/database';
-import { canonicalize } from '../search/core';
+import { getOcrResult, type OcrBlock } from './01-ocr.stage';
+import { getJobJournalDatabase } from '../../db/database';
+import { canonicalize } from '../../search/core';
 import type { JobJournalJob } from '../types';
 
 export { canonicalize };
@@ -27,7 +27,7 @@ function getOverlapRatio(a: any, b: any): number {
   const intersectionArea = (x2 - x1) * (y2 - y1);
   const areaA = a.width * a.height;
   const areaB = b.width * b.height;
-  
+
   return intersectionArea / Math.min(areaA, areaB);
 }
 
@@ -62,7 +62,7 @@ function deduplicateAndFilterBlocks(blocks: OcrBlock[]): OcrBlock[] {
     let isDuplicate = false;
     for (const existing of result) {
       const ratio = getOverlapRatio(block.frame, existing.frame);
-      if (ratio > 0.7) { 
+      if (ratio > 0.7) {
         isDuplicate = true;
         break;
       }
@@ -91,7 +91,7 @@ export async function runOcrPostprocessStage(job: JobJournalJob): Promise<OcrPos
 
   // 1. Spatial Deduplication & Noise Filtering
   const dedupedBlocks = deduplicateAndFilterBlocks(ocrResult.blocks);
-  
+
   // 2. Reconstruct clean text from the best available blocks
   const cleanedText = dedupedBlocks
     .map(b => b.text.trim())

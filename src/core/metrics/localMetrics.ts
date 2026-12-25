@@ -4,7 +4,7 @@ import * as Device from 'expo-device';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 
-import { getJobJournalDatabase } from '@/core/jobjournal/storage/database';
+import { getJobJournalDatabase } from '@/core/db/database';
 
 /**
  * Build-time flag for the recruited-tester / dogfood beta build.

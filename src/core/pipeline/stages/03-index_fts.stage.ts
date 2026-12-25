@@ -1,5 +1,5 @@
-import { getJobJournalDatabase } from '../storage/database';
-import { extractKeywords } from '../search/core';
+import { getJobJournalDatabase } from '../../db/database';
+import { extractKeywords } from '../../search/core';
 import type { JobJournalJob } from '../types';
 
 export async function runIndexFtsStage(job: JobJournalJob): Promise<{ status: 'completed' | 'failed'; error?: string }> {
@@ -20,7 +20,7 @@ export async function runIndexFtsStage(job: JobJournalJob): Promise<{ status: 'c
 
     // Compute searchable keywords in memory — no redundant keyword_stage_results rows.
     const keywordsText = extractKeywords(cleanedText).join(' ');
-    
+
     const ftsReady = cleanedText.trim().length > 0 || keywordsText.trim().length > 0;
     const keywordsReady = keywordsText.trim().length > 0;
 
@@ -29,7 +29,7 @@ export async function runIndexFtsStage(job: JobJournalJob): Promise<{ status: 'c
     try {
       await db.runAsync(`DELETE FROM screenshot_search_index WHERE job_id = ?`, [job.id]);
       await db.runAsync(`DELETE FROM screenshot_search_trigram WHERE job_id = ?`, [job.id]);
-      
+
       // Standard Index: Cleaned Text + All Keywords (for high precision)
       await db.runAsync(
         `INSERT INTO screenshot_search_index (job_id, ocr_text, keywords)

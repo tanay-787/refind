@@ -9,11 +9,11 @@ import {
   resetFailedExecutions,
   engineControl,
   prewarmOcrEngine,
-} from '@/core/jobjournal';
-import { runForegroundProcessing } from '@/core/jobjournal/background-tasks';
-import { JobJournalErrorCode } from '@/core/jobjournal/types';
-import { getDrizzleDb } from '@/core/jobjournal/storage/database';
-import { jobJournalJobs } from '@/core/jobjournal/storage/drizzle-schema';
+} from '@/core/pipeline';
+import { runForegroundProcessing } from '@/core/pipeline/scheduler';
+import { JobJournalErrorCode } from '@/core/pipeline/types';
+import { getDrizzleDb } from '@/core/db/database';
+import { jobJournalJobs } from '@/core/db/drizzle-schema';
 
 export type EnginePhase = 'idle' | 'source' | 'intake' | 'execution';
 

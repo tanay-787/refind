@@ -3,12 +3,12 @@ import { View, Text, StyleSheet } from 'react-native';
 import { useJobJournalStore } from '@/hooks';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { count, eq, desc } from 'drizzle-orm';
-import { jobJournalJobs, metadataStageResults } from '@/core/jobjournal/storage/drizzle-schema';
+import { jobJournalJobs, metadataStageResults } from '@/core/db/drizzle-schema';
 import { Image } from 'expo-image';
 import { useThemeColors } from '@/theme';
 import { ResultsList } from './ResultsList';
 import { WelcomeState } from './WelcomeState';
-import { SearchResult } from '@/core/jobjournal/search/hybrid';
+import { SearchResult } from '@/core/search/hybrid';
 import { IconView } from '@/ui/IconView';
 
 interface IdleDashboardProps {

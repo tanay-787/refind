@@ -6,8 +6,8 @@ import {
   loadJobJournalScreenshotSource,
   watchJobJournalScreenshotSource,
 } from './01-source';
-import { getDrizzleDb } from './storage/database';
-import { jobJournalJobs, stageExecutions, metadataStageResults } from './storage/drizzle-schema';
+import { getDrizzleDb } from '../db/database';
+import { jobJournalJobs, stageExecutions, metadataStageResults } from '../db/drizzle-schema';
 import type { JobJournalStage } from './types';
 
 const INITIAL_STAGE: JobJournalStage = 'ocr';

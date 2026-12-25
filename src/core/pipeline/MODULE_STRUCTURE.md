@@ -8,15 +8,16 @@
 03-executor.ts        → Manage execution state (claim/complete/fail/recover)
 04-stages.ts          → Stage exports (DAG registry)
 05-runner.ts          → Orchestrate stage execution and timeouts
-background-tasks.ts   → Foreground service & background sync scheduling
+scheduler.ts          → Foreground service & background sync scheduling
+engine-control.ts     → Pause / resume / stop engine controller
 ```
 
 ## Stage DAG Flow (Inner Numbering within `stages/`)
 
 ```
-02-ocr.stage.ts             → Extract text & bounds via native expo-mlkit-ocr
-03-ocr_postprocess.stage.ts → Clean text, detect script, normalize whitespace
-06-index_fts.stage.ts       → Extract keywords in-memory & index SQLite FTS5 + Trigram tables
+01-ocr.stage.ts             → Extract text & bounds via native expo-mlkit-ocr
+02-ocr_postprocess.stage.ts → Clean text, normalize whitespace, canonicalize
+03-index_fts.stage.ts       → Extract keywords in-memory & index SQLite FTS5 + Trigram tables
 ```
 
 ## Key Concepts

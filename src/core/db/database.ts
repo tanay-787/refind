@@ -3,7 +3,7 @@ import { drizzle, ExpoSQLiteDatabase } from 'drizzle-orm/expo-sqlite';
 import { migrate } from 'drizzle-orm/expo-sqlite/migrator';
 
 import * as schema from './drizzle-schema';
-import migrations from '../../../../drizzle/migrations';
+import migrations from '../../../drizzle/migrations';
 
 type VecStatus = {
   available: boolean;

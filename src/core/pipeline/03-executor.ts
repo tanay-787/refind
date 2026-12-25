@@ -1,12 +1,12 @@
 import { eq, and, inArray, sql, count, asc, desc } from 'drizzle-orm';
-import { getJobJournalDatabase, getDrizzleDb } from './storage/database';
+import { getJobJournalDatabase, getDrizzleDb } from '../db/database';
 import { 
   jobJournalJobs, 
   stageExecutions, 
   stageCheckpoints, 
   ocrStageResults,
   ocrPostprocessStageResults,
-} from './storage/drizzle-schema';
+} from '../db/drizzle-schema';
 import type { JobJournalStage, JobJournalStageExecution } from './types';
 
 const LEASE_DURATION_MS = 5 * 60 * 1000;

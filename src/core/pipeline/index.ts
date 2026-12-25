@@ -20,7 +20,7 @@ export {
   processUntilEmpty,
   runForegroundProcessing,
   processJobJournalNow,
-} from './background-tasks';
+} from './scheduler';
 export {
   setupNotificationChannel,
   ensureNotificationPermission,
@@ -32,11 +32,11 @@ export {
   stopSyncForegroundService,
   NOTIFICATION_ACTION_PAUSE,
   NOTIFICATION_ACTION_RESUME,
-} from './utils/notifications';
-export { engineControl, EngineController } from './utils/engine-control';
-export { prewarmOcrEngine } from './stages/02-ocr.stage';
-export { getJobJournalDatabase, getJobJournalVecStatus, initializeJobJournalDatabase } from './storage/database';
-export { JOB_JOURNAL_SCHEMA, JOB_JOURNAL_VEC_SCHEMA } from './storage/schema';
+} from '../notifications/notifications';
+export { engineControl, EngineController } from './engine-control';
+export { prewarmOcrEngine } from './stages/01-ocr.stage';
+export { getJobJournalDatabase, getJobJournalVecStatus, initializeJobJournalDatabase } from '../db/database';
+export { JOB_JOURNAL_SCHEMA, JOB_JOURNAL_VEC_SCHEMA } from '../db/schema';
 
 export type {
   JobJournalJob,
@@ -45,4 +45,4 @@ export type {
   JobJournalStatus,
 } from './types';
 
-export { parseStageLastError } from './utils/error';
+export { parseStageLastError } from '../utils/error';

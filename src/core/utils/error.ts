@@ -1,4 +1,4 @@
-import type { JobJournalErrorCode } from '../types';
+import type { JobJournalErrorCode } from '../pipeline/types';
 
 /**
  * Parse error code and message from stage_executions.
