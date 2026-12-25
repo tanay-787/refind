@@ -143,9 +143,7 @@ export async function startSyncForegroundService(current = 0, total = 0): Promis
     lastProgressUpdateTime = Date.now();
 
     const hasTotal = total > 0;
-    const title = hasTotal
-      ? `Indexing ${total === 1 ? '1 screenshot' : `${total.toLocaleString()} screenshots`}`
-      : 'Indexing screenshots';
+    const title = `${current.toLocaleString()} ${current === 1 ? 'screenshot' : 'screenshots'} indexed`;
     const percentage = hasTotal ? Math.round((current / total) * 100) : 0;
     const body = hasTotal
       ? `${current.toLocaleString()} of ${total.toLocaleString()} indexed`
@@ -219,9 +217,7 @@ export async function updateSyncNotificationProgress(
 
   try {
     const hasTotal = total > 0;
-    const title = hasTotal
-      ? `Indexing ${total === 1 ? '1 screenshot' : `${total.toLocaleString()} screenshots`}`
-      : 'Indexing screenshots';
+    const title = `${current.toLocaleString()} ${current === 1 ? 'screenshot' : 'screenshots'} indexed`;
     const percentage = hasTotal ? Math.round((Math.min(current, total) / total) * 100) : 0;
     const body = hasTotal
       ? `${current.toLocaleString()} of ${total.toLocaleString()} indexed`
