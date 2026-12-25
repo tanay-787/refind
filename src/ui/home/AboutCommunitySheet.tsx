@@ -44,7 +44,7 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
     failedCount,
     readyPercentage,
     chartData,
-  } = useDiscoveryEngineStats({ enabled: visible });
+  } = useDiscoveryEngineStats();
 
   const handleRescan = useCallback(async () => {
     try {

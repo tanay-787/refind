@@ -49,7 +49,6 @@ export interface JobJournalState {
   db: any | null;
 
   sync: () => Promise<any | null>;
-  process: (iterations?: number) => Promise<number>;
   pause: () => void;
   resume: () => void;
   retryFailed: () => Promise<number>;
@@ -193,30 +192,6 @@ export const useJobJournalStore = create<JobJournalState>((set, get) => ({
     } finally {
       syncLock = false;
       set({ isSyncing: false });
-    }
-  },
-
-  process: async (iterations = 8) => {
-    if (engineLock) return 0;
-    engineLock = true;
-    set({ isProcessing: true, phase: 'execution' });
-    try {
-      return await runForegroundProcessing(iterations, 10, (current, total) => {
-        const failed = get().counts.failed;
-        set({
-          progress: { current, total },
-          counts: {
-            completed: current,
-            pending: Math.max(0, total - current - failed),
-            failed,
-            total,
-          },
-        });
-      });
-    } finally {
-      engineLock = false;
-      set({ isProcessing: false, phase: 'idle', progress: null });
-      await get().refreshCounts();
     }
   },
 

@@ -19,7 +19,7 @@ export interface DiscoveryEngineStats {
  * Pure derived selector over the single useJobJournalStore adapter.
  * Zero SQLite polling, zero duplicate live queries.
  */
-export function useDiscoveryEngineStats(_options?: { enabled?: boolean }): DiscoveryEngineStats {
+export function useDiscoveryEngineStats(): DiscoveryEngineStats {
   const counts = useJobJournalStore((state) => state.counts);
 
   const completedCount = counts.completed;
