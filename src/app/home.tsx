@@ -5,6 +5,8 @@ import {
   ActivityIndicator,
   StyleSheet,
   useColorScheme,
+  Platform,
+  ToastAndroid,
 } from 'react-native';
 import { useToast } from 'heroui-native';
 import { useFocusEffect } from 'expo-router';
@@ -94,26 +96,34 @@ export default function HomeScreen() {
   // Sync screenshots on mount (only when permission is granted)
   useEffect(() => {
     if (hasMediaPermission) {
-      sync().then(async (result) => {
-        // Only prompt for notifications if we got new jobs AND permission isn't already granted
-        if (result && result.createdJobs > 0 && !hasNotificationPermission) {
-          const hasSeenPrompt = await SecureStore.getItemAsync('has_seen_notif_prompt');
-          if (hasSeenPrompt !== 'true') {
-            setShowNotifPrompt(true);
-          }
-        }
-      }).catch((err) => console.error('Error during background sync on home mount:', err));
+      sync().catch((err) => console.error('Error during background sync on home mount:', err));
     }
-  }, [sync, hasMediaPermission, hasNotificationPermission]);
+  }, [sync, hasMediaPermission]);
+
+  // Show custom notification prompt once when user reaches Home without notification access
+  useEffect(() => {
+    if (!hasMediaPermission || hasNotificationPermission !== false) return;
+    let cancelled = false;
+    SecureStore.getItemAsync('has_seen_notif_prompt')
+      .then((hasSeenPrompt) => {
+        if (!cancelled && hasSeenPrompt !== 'true') {
+          setShowNotifPrompt(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [hasMediaPermission, hasNotificationPermission]);
 
   useEffect(() => {
     if (!milestoneToast) return;
-    toast.show({
-      variant: 'accent',
-      label: milestoneToast.text,
-    });
+    if (Platform.OS === 'android') {
+      const duration = milestoneToast.text.length > 35 ? ToastAndroid.LONG : ToastAndroid.SHORT;
+      ToastAndroid.show(milestoneToast.text, duration);
+    }
     clearMilestoneToast();
-  }, [milestoneToast, toast, clearMilestoneToast]);
+  }, [milestoneToast, clearMilestoneToast]);
 
   useEffect(() => {
     if (!lastError) return;
@@ -134,13 +144,10 @@ export default function HomeScreen() {
 
   const handleGrantPermission = async () => {
     const { media } = await requestPermissions();
-    if (media === 'granted') {
-      sync();
-    } else if (media === 'denied') {
-      toast.show({
-        variant: 'warning',
-        label: 'Allow all photos so Refind can find new screenshots',
-      });
+    if (media === 'denied') {
+      if (Platform.OS === 'android') {
+        ToastAndroid.show('Allow all photos so Refind can find new screenshots', ToastAndroid.LONG);
+      }
     }
   };
 

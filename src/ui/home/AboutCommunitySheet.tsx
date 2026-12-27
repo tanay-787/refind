@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Platform, ToastAndroid } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import Constants from 'expo-constants';
@@ -73,12 +73,18 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
   }, [retryFailed]);
 
   const handleEnableNotifications = useCallback(async () => {
+    if (hasNotificationPermission) {
+      if (Platform.OS === 'android') {
+        ToastAndroid.show('Alerts are already on', ToastAndroid.SHORT);
+      }
+      return;
+    }
     try {
       await checkAndRequestNotificationPermission();
     } catch (e) {
       console.warn('[AboutCommunitySheet] Notification prompt failed:', e);
     }
-  }, [checkAndRequestNotificationPermission]);
+  }, [hasNotificationPermission, checkAndRequestNotificationPermission]);
 
   const openUrl = useCallback(async (url: string) => {
     try {
