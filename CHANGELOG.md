@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.0](https://github.com/tanay-787/refind/compare/refind-v1.12.2...refind-v1.13.0) (2026-12-27)
+
+
+### Features
+
+* **ui:** link to latest release and shorten home status text ([d23f567](https://github.com/tanay-787/refind/commit/d23f567b8a4436295675245a18ef4404ef3149b7))
+
 ## [1.12.2](https://github.com/tanay-787/refind/compare/refind-v1.12.1...refind-v1.12.2) (2026-12-25)
 
 
