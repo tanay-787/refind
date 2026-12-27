@@ -15,7 +15,7 @@ export function buildGitHubIssueUrl({ message, code }: IssueReportPayload): stri
   const errorCode = code ?? 'ERROR';
   const cleanMessage = message.trim().slice(0, 500);
   const titleSummary = cleanMessage.replace(/\s+/g, ' ').slice(0, 72);
-  const title = `[Bug] ${errorCode}: ${titleSummary}`;
+  const title = `[BUG] ${errorCode}: ${titleSummary}`;
 
   const deviceLine = [Device.brand, Device.modelName].filter(Boolean).join(' ') || 'unknown';
   const osLine = `${Platform.OS} ${String(Platform.Version)}`;
@@ -39,7 +39,12 @@ export function buildGitHubIssueUrl({ message, code }: IssueReportPayload): stri
     '_No screenshots or personal files are included automatically._',
   ].join('\n');
 
-  const params = new URLSearchParams({ title, body });
+  const params = new URLSearchParams({
+    type: 'Bug',
+    labels: 'bug',
+    title,
+    body,
+  });
   return `${GITHUB_NEW_ISSUE_URL}?${params.toString()}`;
 }
 
