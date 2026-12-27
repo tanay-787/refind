@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.14.0](https://github.com/tanay-787/refind/compare/refind-v1.13.0...refind-v1.14.0) (2026-12-27)
+
+
+### Features
+
+* **ui:** preselect bug type and label on error reports ([2cd2001](https://github.com/tanay-787/refind/commit/2cd2001850f4f1a67242072a89e453e71fb4830c))
+
+
+### Bug Fixes
+
+* **ui:** fix notif prompt race and use native ToastAndroid ([eb4aa75](https://github.com/tanay-787/refind/commit/eb4aa756f7d8ae2f7652a50c4a5664be482e19c3))
+* **ui:** prevent rescan button overflow while scanning ([c026cc6](https://github.com/tanay-787/refind/commit/c026cc622ef16119730f34cc6a1c8ea055d805dc))
+
 ## [1.13.0](https://github.com/tanay-787/refind/compare/refind-v1.12.2...refind-v1.13.0) (2026-12-27)
 
 
