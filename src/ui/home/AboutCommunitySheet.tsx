@@ -392,8 +392,23 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
               </Button.Label>
             </Button>
           )}
+          <PressableFeedback
+            onPress={() => openUrl('https://github.com/tanay-787/refind/releases/latest')}
+            accessibilityRole="link"
+            accessibilityLabel={`Check for updates on GitHub. Installed version ${appVersion}${IS_BETA_BUILD ? '-beta' : ''}`}
+            style={styles.updateRow}
+          >
+            <PressableFeedback.Highlight />
+            <Text style={[styles.footerText, { color: colors.onSurfaceVariant }]}>
+              {`v${appVersion}${IS_BETA_BUILD ? '-beta' : ''}`}
+            </Text>
+            <Text style={[styles.tileTitle, { color: colors.primary }]}>
+              Check for updates
+            </Text>
+            <IconView name="arrow_outward" size={14} weight="medium" tintColor={colors.primary} />
+          </PressableFeedback>
           <Text style={[styles.footerText, { color: colors.onSurfaceVariant }]}>
-            {`v${appVersion}${IS_BETA_BUILD ? '-beta' : ''} • Nothing ever leaves your device`}
+            Nothing ever leaves your device
           </Text>
         </BottomSheet.Content>
       </BottomSheet.Portal>
@@ -555,6 +570,17 @@ const styles = StyleSheet.create({
   tileSubtitle: {
     fontFamily: 'Inter_400Regular',
     fontSize: 11,
+  },
+  updateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    minHeight: 48,
+    marginVertical: -10,
+    borderRadius: 12,
+    overflow: 'hidden',
   },
   footerText: {
     fontFamily: 'Inter_400Regular',
