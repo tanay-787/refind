@@ -225,8 +225,11 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
                   weight="medium"
                   tintColor={colors.onSecondaryContainer ?? colors.onSurface}
                 />
-                <Button.Label style={[styles.controlBtnText, { color: colors.onSecondaryContainer ?? colors.onSurface }]}>
-                  {isSyncing ? 'Scanning...' : 'Rescan'}
+                <Button.Label
+                  numberOfLines={1}
+                  style={[styles.controlBtnText, { color: colors.onSecondaryContainer ?? colors.onSurface }]}
+                >
+                  {isSyncing ? 'Scanning' : 'Rescan'}
                 </Button.Label>
               </Button>
 
@@ -515,10 +518,11 @@ const styles = StyleSheet.create({
   controlBtn: {
     height: 36,
     borderRadius: 10,
+    paddingHorizontal: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: 4,
   },
   controlBtnText: {
     fontFamily: 'Inter_500Medium',
