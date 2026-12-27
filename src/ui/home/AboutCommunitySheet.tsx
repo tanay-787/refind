@@ -372,6 +372,32 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
                 </Text>
               </PressableFeedback>
             </View>
+
+            <Separator variant="thin" />
+
+            <View style={styles.updateRow}>
+              <Text style={[styles.versionText, { color: colors.onSurfaceVariant }]}>
+                {`v${appVersion}${IS_BETA_BUILD ? '-beta' : ''}`}
+              </Text>
+              <Button
+                size="sm"
+                variant="secondary"
+                onPress={() => openUrl('https://github.com/tanay-787/refind/releases/latest')}
+                className="rounded-xl flex-row items-center gap-1.5"
+                style={styles.updateBtn}
+                accessibilityLabel={`Check for updates on GitHub. Installed version ${appVersion}${IS_BETA_BUILD ? '-beta' : ''}`}
+              >
+                <Button.Label style={[styles.controlBtnText, { color: colors.onSecondaryContainer ?? colors.onSurface }]}>
+                  Check for updates
+                </Button.Label>
+                <IconView
+                  name="arrow_outward"
+                  size={14}
+                  weight="medium"
+                  tintColor={colors.onSecondaryContainer ?? colors.onSurface}
+                />
+              </Button>
+            </View>
           </Card>
 
             {/* Footer */}
@@ -395,21 +421,6 @@ export const AboutCommunitySheet = React.memo(({ visible, onDismiss }: AboutComm
               </Button.Label>
             </Button>
           )}
-          <PressableFeedback
-            onPress={() => openUrl('https://github.com/tanay-787/refind/releases/latest')}
-            accessibilityRole="link"
-            accessibilityLabel={`Check for updates on GitHub. Installed version ${appVersion}${IS_BETA_BUILD ? '-beta' : ''}`}
-            style={styles.updateRow}
-          >
-            <PressableFeedback.Highlight />
-            <Text style={[styles.footerText, { color: colors.onSurfaceVariant }]}>
-              {`v${appVersion}${IS_BETA_BUILD ? '-beta' : ''}`}
-            </Text>
-            <Text style={[styles.tileTitle, { color: colors.primary }]}>
-              Check for updates
-            </Text>
-            <IconView name="arrow_outward" size={14} weight="medium" tintColor={colors.primary} />
-          </PressableFeedback>
           <Text style={[styles.footerText, { color: colors.onSurfaceVariant }]}>
             Nothing ever leaves your device
           </Text>
@@ -578,13 +589,17 @@ const styles = StyleSheet.create({
   updateRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-    minHeight: 48,
-    marginVertical: -10,
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+  },
+  updateBtn: {
+    height: 36,
+    paddingHorizontal: 14,
     borderRadius: 12,
-    overflow: 'hidden',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
   },
   footerText: {
     fontFamily: 'Inter_400Regular',
