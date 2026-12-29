@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.1](https://github.com/tanay-787/refind/compare/refind-v1.14.0...refind-v1.14.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **viewer:** lock ocr crop bounds and avoid overscaling ([ff91940](https://github.com/tanay-787/refind/commit/ff9194070f384af7b889eecf2c87523b25319dc1))
+
 ## [1.14.0](https://github.com/tanay-787/refind/compare/refind-v1.13.0...refind-v1.14.0) (2026-12-27)
 
 
