@@ -27,12 +27,25 @@ import { ViewerBottomBar } from '@/ui/viewer/BottomBar';
 import { ViewerOcrChrome } from '@/ui/viewer/OcrChrome';
 import { ViewerOcrResultPanel } from '@/ui/viewer/OcrResultPanel';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const { width: INITIAL_WIDTH, height: INITIAL_HEIGHT } = Dimensions.get('window');
 
 const SPRING = { damping: 22, stiffness: 220, mass: 0.8 } as const;
 const MAX_SCALE = 5;
-const DISMISS_THRESHOLD = SCREEN_HEIGHT * 0.18;
+const DISMISS_THRESHOLD = INITIAL_HEIGHT * 0.18;
 const DISMISS_VELOCITY = 1200;
+const MIN_UPSCALE_WIDTH = 900;
+const MAX_UPSCALE_WIDTH = 1600;
+
+interface OcrGeometry {
+  fullW: number;
+  fullH: number;
+  ocrW: number;
+  ocrH: number;
+  ocrX: number;
+  ocrY: number;
+  targetScale: number;
+  targetTranslateY: number;
+}
 
 export default function ViewerScreen() {
   const { uri, width: imgWStr, height: imgHStr } = useLocalSearchParams<{ uri: string; jobId?: string; width?: string; height?: string }>();
@@ -45,42 +58,67 @@ export default function ViewerScreen() {
   const [isSharing, setIsSharing] = useState(false);
   const [extractedText, setExtractedText] = useState<string | null>(null);
 
-  // Probed or param image dimensions
+  // Real edge-to-edge container dimensions (Dimensions.get('window') can exclude system bars)
+  const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({
+    width: INITIAL_WIDTH,
+    height: INITIAL_HEIGHT,
+  });
+  const containerW = containerSize.width;
+  const containerH = containerSize.height;
+
+  const handleRootLayout = useCallback((e: { nativeEvent: { layout: { width: number; height: number } } }) => {
+    const { width, height } = e.nativeEvent.layout;
+    if (width <= 0 || height <= 0) return;
+    setContainerSize((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+  }, []);
+
+  // Probed or param image dimensions (physical pixel dimensions matching ImageManipulator crop space)
   const paramW = Number(imgWStr);
   const paramH = Number(imgHStr);
   const [imgDims, setImgDims] = useState<{ width: number; height: number }>(() => {
     if (paramW > 0 && paramH > 0) return { width: paramW, height: paramH };
-    return { width: SCREEN_WIDTH, height: SCREEN_HEIGHT };
+    return { width: INITIAL_WIDTH, height: INITIAL_HEIGHT };
   });
+  const probedPhysicalDimsRef = useRef<{ width: number; height: number } | null>(null);
+  const frozenOcrGeoRef = useRef<OcrGeometry | null>(null);
+  const [frozenOcrGeo, setFrozenOcrGeo] = useState<OcrGeometry | null>(null);
 
   useEffect(() => {
     if (!uri) return;
+    let cancelled = false;
     ImageManipulator.manipulateAsync(uri, [])
-      .then((meta) => {
-        if (meta.width > 0 && meta.height > 0) {
+      .then(async (meta) => {
+        if (!cancelled && meta.width > 0 && meta.height > 0) {
+          probedPhysicalDimsRef.current = { width: meta.width, height: meta.height };
           setImgDims((prev) => {
             if (prev.width === meta.width && prev.height === meta.height) return prev;
             return { width: meta.width, height: meta.height };
           });
         }
+        if (meta.uri && meta.uri !== uri) {
+          await FileSystem.deleteAsync(meta.uri, { idempotent: true }).catch(() => {});
+        }
       })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [uri]);
 
-  // Compute safe viewport geometry for OCR mode
-  const geo = useMemo(() => {
+  // Compute safe viewport geometry for OCR mode using true edge-to-edge container size
+  const geo = useMemo<OcrGeometry>(() => {
     const imgAspect = imgDims.width / imgDims.height;
-    const screenAspect = SCREEN_WIDTH / SCREEN_HEIGHT;
+    const screenAspect = containerW / containerH;
 
     // Resting full-screen contained dimensions
     let fullW: number;
     let fullH: number;
     if (imgAspect <= screenAspect) {
-      fullH = SCREEN_HEIGHT;
-      fullW = SCREEN_HEIGHT * imgAspect;
+      fullH = containerH;
+      fullW = containerH * imgAspect;
     } else {
-      fullW = SCREEN_WIDTH;
-      fullH = SCREEN_WIDTH / imgAspect;
+      fullW = containerW;
+      fullH = containerW / imgAspect;
     }
 
     // Safe viewport bounded between top and bottom chrome bars with 16px margins
@@ -89,12 +127,12 @@ export default function ViewerScreen() {
     const PADDING = 16;
 
     const safeAreaTop = TOP_CHROME + PADDING;
-    const safeAreaBottom = SCREEN_HEIGHT - (BOTTOM_CHROME + PADDING);
+    const safeAreaBottom = containerH - (BOTTOM_CHROME + PADDING);
     const safeAreaLeft = PADDING;
-    const safeAreaRight = SCREEN_WIDTH - PADDING;
+    const safeAreaRight = containerW - PADDING;
 
-    const safeAreaWidth = safeAreaRight - safeAreaLeft;
-    const safeAreaHeight = safeAreaBottom - safeAreaTop;
+    const safeAreaWidth = Math.max(1, safeAreaRight - safeAreaLeft);
+    const safeAreaHeight = Math.max(1, safeAreaBottom - safeAreaTop);
     const safeAspect = safeAreaWidth / safeAreaHeight;
 
     let ocrW: number;
@@ -116,7 +154,7 @@ export default function ViewerScreen() {
 
     const targetScale = ocrH / fullH;
     const ocrCenterY = ocrY + ocrH / 2;
-    const targetTranslateY = ocrCenterY - SCREEN_HEIGHT / 2;
+    const targetTranslateY = ocrCenterY - containerH / 2;
 
     return {
       fullW,
@@ -128,14 +166,17 @@ export default function ViewerScreen() {
       targetScale,
       targetTranslateY,
     };
-  }, [imgDims.width, imgDims.height, insets.top, insets.bottom]);
+  }, [imgDims.width, imgDims.height, containerW, containerH, insets.top, insets.bottom]);
+
+  // Keep CropOverlay bounds locked to the frozen OCR geometry while system bars hide
+  const activeOcrGeo = isOcrMode && frozenOcrGeo ? frozenOcrGeo : geo;
 
   const ocrBounds = useMemo(() => ({
-    minX: geo.ocrX,
-    minY: geo.ocrY,
-    maxX: geo.ocrX + geo.ocrW,
-    maxY: geo.ocrY + geo.ocrH,
-  }), [geo]);
+    minX: activeOcrGeo.ocrX,
+    minY: activeOcrGeo.ocrY,
+    maxX: activeOcrGeo.ocrX + activeOcrGeo.ocrW,
+    maxY: activeOcrGeo.ocrY + activeOcrGeo.ocrH,
+  }), [activeOcrGeo]);
 
   // ─── Shared values ────────────────────────────────────────────────────────
   const backdropOpacity = useSharedValue(1);
@@ -152,8 +193,8 @@ export default function ViewerScreen() {
   const baseY = useSharedValue(0);
 
   // Crop Box state
-  const boxX = useSharedValue((SCREEN_WIDTH - 280) / 2);
-  const boxY = useSharedValue((SCREEN_HEIGHT - 280) / 2);
+  const boxX = useSharedValue((INITIAL_WIDTH - 280) / 2);
+  const boxY = useSharedValue((INITIAL_HEIGHT - 280) / 2);
   const boxW = useSharedValue(280);
   const boxH = useSharedValue(280);
 
@@ -199,19 +240,24 @@ export default function ViewerScreen() {
 
   const toggleOcrMode = useCallback(() => {
     if (!isOcrMode) {
+      // Snapshot geometry before hiding system bars so inset changes cannot drift crop math
+      const snapshot = geo;
+      frozenOcrGeoRef.current = snapshot;
+      setFrozenOcrGeo(snapshot);
+
       // Enter OCR mode: cleanly transition image into safe framed viewport
-      scale.value = withTiming(geo.targetScale, { duration: 240 });
+      scale.value = withTiming(snapshot.targetScale, { duration: 240 });
       translateX.value = withTiming(0, { duration: 240 });
-      translateY.value = withTiming(geo.targetTranslateY, { duration: 240 });
-      baseScale.value = geo.targetScale;
+      translateY.value = withTiming(snapshot.targetTranslateY, { duration: 240 });
+      baseScale.value = snapshot.targetScale;
       baseX.value = 0;
-      baseY.value = geo.targetTranslateY;
-      
+      baseY.value = snapshot.targetTranslateY;
+
       // Initialize crop box comfortably inside the safe OCR image bounds
-      const initW = Math.round(geo.ocrW * 0.85);
-      const initH = Math.round(Math.min(geo.ocrH * 0.45, 240));
-      boxX.value = Math.round(geo.ocrX + (geo.ocrW - initW) / 2);
-      boxY.value = Math.round(geo.ocrY + (geo.ocrH - initH) / 2);
+      const initW = Math.round(snapshot.ocrW * 0.85);
+      const initH = Math.round(Math.min(snapshot.ocrH * 0.45, 240));
+      boxX.value = Math.round(snapshot.ocrX + (snapshot.ocrW - initW) / 2);
+      boxY.value = Math.round(snapshot.ocrY + (snapshot.ocrH - initH) / 2);
       boxW.value = initW;
       boxH.value = initH;
 
@@ -220,6 +266,9 @@ export default function ViewerScreen() {
       setSystemBarHidden(true);
     } else {
       // Exit OCR mode: cleanly return image to full screen
+      frozenOcrGeoRef.current = null;
+      setFrozenOcrGeo(null);
+
       scale.value = withTiming(1, { duration: 240 });
       translateX.value = withTiming(0, { duration: 240 });
       translateY.value = withTiming(0, { duration: 240 });
@@ -257,47 +306,63 @@ export default function ViewerScreen() {
     if (!uri) return;
     setIsScanning(true);
 
+    let tempUriToDelete: string | null = null;
     try {
-      const meta = await ImageManipulator.manipulateAsync(uri, []);
-      const physicalW = meta.width;
-      const physicalH = meta.height;
+      let physicalDims = probedPhysicalDimsRef.current;
+      if (!physicalDims) {
+        const meta = await ImageManipulator.manipulateAsync(uri, []);
+        physicalDims = { width: meta.width, height: meta.height };
+        probedPhysicalDimsRef.current = physicalDims;
+        if (meta.uri && meta.uri !== uri) {
+          await FileSystem.deleteAsync(meta.uri, { idempotent: true }).catch(() => {});
+        }
+      }
 
-      // Scale ratio between physical pixels and OCR screen pixels
-      const scaleRatio = physicalW / geo.ocrW;
+      const physicalW = physicalDims.width;
+      const physicalH = physicalDims.height;
 
-      // Map box relative to OCR rectangle origin (geo.ocrX, geo.ocrY)
-      const cropX = Math.round(Math.max(0, (boxX.value - geo.ocrX) * scaleRatio));
-      const cropY = Math.round(Math.max(0, (boxY.value - geo.ocrY) * scaleRatio));
-      let cropW = Math.round(Math.min(physicalW - cropX, boxW.value * scaleRatio));
-      let cropH = Math.round(Math.min(physicalH - cropY, boxH.value * scaleRatio));
+      // Always map using the exact frozen OCR geometry that drove the image transform
+      const activeGeo = frozenOcrGeoRef.current ?? geo;
+      const scaleX = physicalW / activeGeo.ocrW;
+      const scaleY = physicalH / activeGeo.ocrH;
 
-      // Clamping failsafe
-      if (cropX + cropW > physicalW) cropW = physicalW - cropX;
-      if (cropY + cropH > physicalH) cropH = physicalH - cropY;
+      // Map box relative to OCR rectangle origin (activeGeo.ocrX, activeGeo.ocrY)
+      const cropX = Math.round(Math.max(0, Math.min(physicalW - 1, (boxX.value - activeGeo.ocrX) * scaleX)));
+      const cropY = Math.round(Math.max(0, Math.min(physicalH - 1, (boxY.value - activeGeo.ocrY) * scaleY)));
+      let cropW = Math.round(Math.min(physicalW - cropX, boxW.value * scaleX));
+      let cropH = Math.round(Math.min(physicalH - cropY, boxH.value * scaleY));
 
       if (cropW <= 0 || cropH <= 0) {
-        setIsScanning(false);
         return;
       }
 
-      // Scale cropped region 2x for high OCR precision in MLKit
+      const actions: ImageManipulator.Action[] = [
+        { crop: { originX: cropX, originY: cropY, width: cropW, height: cropH } },
+      ];
+
+      // Only upscale small crops (capped at 1600px); keep sharp 1:1 native pixels for normal UI text
+      if (cropW < MIN_UPSCALE_WIDTH) {
+        const targetWidth = Math.min(Math.round(cropW * 2), MAX_UPSCALE_WIDTH);
+        actions.push({ resize: { width: targetWidth } });
+      }
+
+      // Lossless PNG avoids JPEG ringing artifacts around sharp UI glyphs
       const manipResult = await ImageManipulator.manipulateAsync(
         uri,
-        [
-          { crop: { originX: cropX, originY: cropY, width: cropW, height: cropH } },
-          { resize: { width: cropW * 2 } },
-        ],
-        { format: ImageManipulator.SaveFormat.JPEG, compress: 1.0 }
+        actions,
+        { format: ImageManipulator.SaveFormat.PNG }
       );
+      tempUriToDelete = manipResult.uri;
 
       const ocrResult = await recognizeText(manipResult.uri, 'latin');
       setExtractedText(ocrResult?.text || 'No text found in selection.');
-      
-      await FileSystem.deleteAsync(manipResult.uri, { idempotent: true });
     } catch (e) {
       console.error('Crop/OCR failed:', e);
       setExtractedText('Failed to extract text.');
     } finally {
+      if (tempUriToDelete) {
+        await FileSystem.deleteAsync(tempUriToDelete, { idempotent: true }).catch(() => {});
+      }
       setIsScanning(false);
     }
   }, [uri, geo, boxX, boxY, boxW, boxH]);
@@ -380,8 +445,8 @@ export default function ViewerScreen() {
         translateX.value = e.translationX * 0.15;
       } else {
         // Bounded pan when zoomed
-        const maxX = (SCREEN_WIDTH * (scale.value - 1)) / 2;
-        const maxY = (SCREEN_HEIGHT * (scale.value - 1)) / 2;
+        const maxX = (containerW * (scale.value - 1)) / 2;
+        const maxY = (containerH * (scale.value - 1)) / 2;
         translateX.value = Math.min(Math.max(baseX.value + e.translationX, -maxX), maxX);
         translateY.value = Math.min(Math.max(baseY.value + e.translationY, -maxY), maxY);
       }
@@ -395,7 +460,7 @@ export default function ViewerScreen() {
 
         if (shouldDismiss) {
           const dir = translateY.value >= 0 ? 1 : -1;
-          translateY.value = withTiming(dir * SCREEN_HEIGHT * 1.2, { duration: 220 });
+          translateY.value = withTiming(dir * containerH * 1.2, { duration: 220 });
           backdropOpacity.value = withTiming(0, { duration: 220 });
           chromeVisible.value = withTiming(0, { duration: 180 });
           scheduleOnRN(navigateBackPanDismiss);
@@ -409,7 +474,7 @@ export default function ViewerScreen() {
         baseX.value = translateX.value;
         baseY.value = translateY.value;
       }
-    }), [baseX, baseY, translateX, translateY, scale, backdropOpacity, chromeVisible, navigateBackPanDismiss]);
+    }), [containerW, containerH, baseX, baseY, translateX, translateY, scale, backdropOpacity, chromeVisible, navigateBackPanDismiss]);
 
   // ─── Double-tap ───────────────────────────────────────────────────────────
   const doubleTap = useMemo(() => Gesture.Tap()
@@ -427,8 +492,8 @@ export default function ViewerScreen() {
         baseY.value = 0;
       } else {
         const target = 2.5;
-        const offsetX = -(e.x - SCREEN_WIDTH / 2) * (target - 1);
-        const offsetY = -(e.y - SCREEN_HEIGHT / 2) * (target - 1);
+        const offsetX = -(e.x - containerW / 2) * (target - 1);
+        const offsetY = -(e.y - containerH / 2) * (target - 1);
         scale.value = withSpring(target, SPRING);
         translateX.value = withSpring(offsetX, SPRING);
         translateY.value = withSpring(offsetY, SPRING);
@@ -436,7 +501,7 @@ export default function ViewerScreen() {
         baseX.value = offsetX;
         baseY.value = offsetY;
       }
-    }), [backdropOpacity, scale, translateX, translateY, baseScale, baseX, baseY]);
+    }), [containerW, containerH, backdropOpacity, scale, translateX, translateY, baseScale, baseX, baseY]);
 
   // ─── Single-tap (Toggle Chrome) ───────────────────────────────────────────
   const singleTap = useMemo(() => Gesture.Tap()
@@ -476,7 +541,7 @@ export default function ViewerScreen() {
   // ─── Animated styles ──────────────────────────────────────────────────────
   const backdropStyle = useAnimatedStyle(() => {
     const dragRatio = scale.value <= 1.01
-      ? Math.abs(translateY.value) / (SCREEN_HEIGHT * 0.5)
+      ? Math.abs(translateY.value) / (containerH * 0.5)
       : 0;
     return {
       opacity: backdropOpacity.value * Math.max(0.15, 1 - dragRatio),
@@ -506,7 +571,7 @@ export default function ViewerScreen() {
   if (!uri) return null;
 
   return (
-    <View style={styles.root}>
+    <View style={styles.root} onLayout={handleRootLayout}>
       <SystemBars style='light' hidden={isSystemBarHidden ? true : { statusBar: false, navigationBar: true }} />
 
       {/* Scrim */}
@@ -517,7 +582,7 @@ export default function ViewerScreen() {
         <Animated.View style={[styles.imageContainer, imageStyle]}>
           <Image
             source={{ uri }}
-            style={styles.image}
+            style={{ width: containerW, height: containerH }}
             contentFit="contain"
             transition={0}
           />
@@ -581,9 +646,5 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  image: {
-    width: SCREEN_WIDTH,
-    height: SCREEN_HEIGHT,
   },
 });
